@@ -214,7 +214,11 @@ did not change. In the tool, an empty fix field pre-selects \emph{none stated} a
 \paragraph{Human labels.}
 Two annotators, \pending{a mechanical engineer who collected the logs and a second engineer}, each label all 445
 test records in a web tool that shows only the record text, never the LLM or rule labels; disagreements are
-adjudicated by the domain expert. One test set serves every task (Section~\ref{sec:tasks}). We report Cohen's $\kappa$
+adjudicated by the domain expert. One test set serves every task (Section~\ref{sec:tasks}). The sample holds distinct
+texts, but some differ only by spelling or spacing: 26 test records repeat a training record (at least 95\% character
+similarity overall and 90\% on the fault field) and are left out of scoring, since a near-copy of a training record
+measures memory rather than normalisation; 2 repeat another test record and take its human label. The annotators
+therefore label 417 records, and scores on human labels use 419. We report Cohen's $\kappa$
 \cite{cohen1960kappa} between the two humans and between the LLM and the human labels
 (Table~\ref{tab:agreement}). LLM labels serve as training data only, so no model is scored against the labeller
 that trained it.
@@ -225,9 +229,9 @@ that trained it.
 \toprule
  & Failure mode $\kappa$ & Cause $\kappa$ \\
 \midrule
-Human vs human (n=445) & \pending{x.xx} & \pending{x.xx} \\
-LLM vs human (n=445) & \pending{x.xx} & \pending{x.xx} \\
-Keyword rules vs human (n=445) & \pending{x.xx} & -- \\
+Human vs human (n=417) & \pending{x.xx} & \pending{x.xx} \\
+LLM vs human (n=419) & \pending{x.xx} & \pending{x.xx} \\
+Keyword rules vs human (n=419) & \pending{x.xx} & -- \\
 \bottomrule
 \end{tabular}
 \caption{Agreement on the test set. \pending{Fill once human labels close.}}

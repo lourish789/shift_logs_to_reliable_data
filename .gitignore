@@ -29,3 +29,4 @@ paper/*.fdb_latexmk
 paper/*.fls
 paper/main.pdf
 .vscode/
+labeling/test_app/repeats.csv

@@ -28,6 +28,8 @@ ap.add_argument("--adjudicate", default="labeling/adjudicate.csv")
 ap.add_argument("--bundle", default="data/colab_bundle.csv")   # built from labels_claude_v1.csv
 ap.add_argument("--private", default="labeling/label_items_PRIVATE.csv")
 ap.add_argument("--out", default="results/human")
+ap.add_argument("--repeats", default="labeling/test_app/repeats.csv",
+                help="near-repeated test records taken out of the labelling queue (labeling/test_app/repeats.py)")
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
 
@@ -88,6 +90,13 @@ for it, grp in H.groupby("item"):
     gold[it] = g
 HG = pd.DataFrame.from_dict(gold, orient="index")
 HG.index.name = "item"
+# near-repeats: a test twin takes its source's human label; a repeat of a training record is not scored
+REP = pd.read_csv(a.repeats) if os.path.exists(a.repeats) else pd.DataFrame(columns=["item", "kind", "source"])
+for r in REP[REP.kind == "test_twin"].itertuples():
+    if r.source in HG.index: HG.loc[r.item] = HG.loc[r.source]
+not_scored = set(REP.loc[REP.kind == "train_repeat", "item"])
+HG = HG.drop(index=[i for i in not_scored if i in HG.index])
+print(f"  near-repeats: {int((REP.kind == 'test_twin').sum())} twins copied, {len(not_scored)} repeats of training records not scored")
 HG.to_csv(os.path.join(a.out, "human_gold.csv"))
 for f in FIELDS:
     print(f"  human gold {f}: {HG[f].notna().sum()} records ({HG[f].isna().sum()} disputed, not adjudicated)")
@@ -122,6 +131,8 @@ for f in FIELDS:
         val = val.replace({"Not stated": np.nan})
     HB.loc[val.index, f] = val
     HB.loc[ok[~ok].index, sp] = "unlabelled"          # no human gold yet: out of the test set
+for f in FIELDS:                                         # repeats of training records leave every test set
+    HB.loc[gi & HB.item.isin(not_scored) & HB[f"split_{f}"].isin(["test", "unlabelled"]), f"split_{f}"] = "repeat"
 HB.to_csv("data/colab_bundle_human.csv", index=False)
 print("\nwrote data/colab_bundle_human.csv; now run:\n"
       f"  python pipeline/07_compare.py --bundle data/colab_bundle_human.csv --out {a.out}")
