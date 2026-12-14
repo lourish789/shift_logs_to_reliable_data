@@ -16,6 +16,8 @@ python pipeline/08_predict_modes.py                                       # labe
 python pipeline/04_forecast.py data/events_pred.csv results pred_mode     # forecasting with model modes
 #   humans label the test set in the app; the owner copies all labels to labeling/labels_human.csv
 python pipeline/09_human_eval.py                                          # kappa, adjudication sheet, human test bundle
+python pipeline/10_analysis.py                                            # drift, label budget, error slices
+python paper/figures/make_figures.py                                      # paper figures (vector PDF)
 python pipeline/07_compare.py --bundle data/colab_bundle_human.csv --out results/human   # scores on human labels
 ```
 

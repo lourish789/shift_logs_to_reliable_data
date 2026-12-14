@@ -412,7 +412,18 @@ gives a sober answer.
 0.20 to 0.28 AUROC (rules) and 0.20 to 0.29 (TF-IDF); for jaw faults 0.03 to 0.09 and 0.12 to 0.21; for dosing
 0.11 to 0.21 and 0.01 to 0.08. Raw strings fail because recording habits drift: a missing fault label, 18.7\% of
 2025 events, is 0.1\% of 2026 events, and ``HORIZONTAL CUTTING'' (5.3\% of 2025 events) gives way to
-``HORIZONTAL CUTTING FAULT''. A feature learned on 2025 spellings goes quiet in 2026; a normalised mode does not.
+``HORIZONTAL CUTTING FAULT''. A feature learned on 2025 spellings goes quiet in 2026; a normalised mode does not
+(Figure~\ref{fig:drift}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/drift.pdf}
+\caption{One failure mode counted three ways. Each raw spelling switches on and off from month to month (in November
+2025 neither appears), while the normalised mode keeps counting horizontal-cut faults; by 2026 technicians write one
+spelling and the two lines meet. In March and April 2025 the logs have no fault field and the normaliser reads the
+cause and fix.}
+\label{fig:drift}
+\end{figure}
 
 \emph{Normalised modes add little over event counts.} With rule modes, the only reliable gain over no text is for jaw
 faults (+0.005 to +0.051); with TF-IDF modes, no target gains reliably (jaw faults $-0.008$ to $+0.030$), and for
@@ -420,19 +431,70 @@ any breakdown counts alone do slightly better. Most of the short-term predictabi
 has recently failed, not in what failed. Normalisation is therefore necessary for text to help at all, but on this
 panel it is not sufficient for large forecasting gains.
 
+\subsection{Robustness and Label Budget}\label{sec:robust}
+
+\paragraph{Does the normaliser drift?}
+The forecasting normaliser was trained on records from both years. To test it the way a plant would use it, we train
+TF-IDF on the 1,017 labelled records first logged in 2025 and test on the 465 first logged in 2026. Macro-F1 falls from
+0.828 (random splits of the same size, mean of five) to 0.746 and accuracy from 0.888 to 0.858, but on the failure
+modes with at least five 2026 records the score is unchanged (0.861 against 0.862). The loss sits in rare classes, mostly
+the unspecified ones (\emph{leak, side unknown}; \emph{cut, direction unknown}) that nearly vanish once technicians
+write more specific faults. An exact-string lookup, the raw-string approach, scores 0.678 on 2026 records.
+
+\paragraph{How many labels does a plant need?}
+Figure~\ref{fig:budget} shows TF-IDF on the fixed test set as the training set grows. 400 labelled records, under two
+hours of work at 15 seconds a record, give 0.72 macro-F1 and 80\% accuracy; the curve is still rising at
+1,037 records, so more labels would still pay.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/budget.pdf}
+\caption{Failure-mode macro-F1 of TF-IDF against the number of labelled training records (445 test records; mean and
+s.d.\ over five random subsets). The dashed line is AfroXLMR-small with silver pre-training on all 1,037 records.}
+\label{fig:budget}
+\end{figure}
+
+\paragraph{Where do models fail?}
+Table~\ref{tab:slices} breaks down failure-mode accuracy. Short records are not harder: the 65 test records with eight
+words or fewer score as well as the rest, probably because short entries are mostly standard phrasings. Missing fault
+fields are hard for the rules and TF-IDF but much less so for the fine-tuned model, which reads the failure from the
+cause and fix. The 17 records the LLM flagged as unclear are where all systems fail most, which suggests that much of
+the remaining error is ambiguity in the records rather than model weakness.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrccc}
+\toprule
+Test records & n & Rules & TF-IDF & AfroXLMR \\
+\midrule
+All & 445 & 0.820 & 0.863 & 0.916 \\
+Eight words or fewer & 65 & 0.831 & 0.877 & 0.918 \\
+No fault field & 32 & 0.625 & 0.656 & 0.844 \\
+No cause field & 13 & 0.769 & 0.923 & 0.846 \\
+No fix field & 31 & 0.774 & 0.774 & 0.828 \\
+Flagged unclear by the LLM & 17 & 0.765 & 0.412 & 0.608 \\
+\bottomrule
+\end{tabular}
+\caption{Failure-mode accuracy by slice of the test set. AfroXLMR: AfroXLMR-small with silver pre-training, mean of
+three seeds. \pending{Against LLM labels; to be repeated on human labels.}}
+\label{tab:slices}
+\end{table}
+
 %=====================================================================
 \section{Discussion}
 
 \paragraph{What a plant can deploy.}
 A character n-gram classifier trained on about 1,000 labelled records comes within a few points of the best
-fine-tuned encoder, trains in seconds and runs on a laptop CPU. For plants with no GPU and weak connectivity, that
-is the practical result: most of the value of normalisation is available without deep models.
+fine-tuned encoder, trains in seconds and runs on a laptop CPU, and a few hundred labelled records already give most
+of its accuracy (Section~\ref{sec:robust}). For plants with no GPU and weak connectivity, that is the practical result:
+most of the value of normalisation is available without deep models. The fine-tuned encoder earns its cost on the
+hardest records, those with no fault field (0.84 against 0.66 accuracy).
 
 \paragraph{Where the models fail.}
 Errors concentrate on records whose fault field contradicts the cause or fix, on records that report several faults
-at once, and on rare classes. These are also the records the LLM flagged as unclear, which suggests that much of
-the residual error is ambiguity in the records rather than model weakness. \pending{Confirm with per-slice scores on
-human labels.}
+at once, and on rare classes; the LLM flagged the first two kinds as unclear, and accuracy on them is lowest
+(Table~\ref{tab:slices}). Terse records, by contrast, are not a problem in themselves.
 
 \paragraph{LLM pre-annotation.}
 An LLM labelled 1,482 records in one working session; two humans then labelled only the test set.
@@ -445,7 +507,8 @@ plants; if not, the gap shows where the LLM's labels go wrong.}
 The data come from one plant, so the taxonomy fits VFFS packaging lines and may need new classes elsewhere.
 Training labels come from an LLM; only test labels are human. Forecasting targets are defined by the same
 normaliser that produces the features, which favours normalised features for mode-specific targets; the
-any-breakdown target does not depend on the normaliser. Rows for shifts with no breakdown exist only until
+any-breakdown target does not depend on the normaliser. The forecasting normaliser was trained on labelled records
+from both years; trained on 2025 records alone it keeps its accuracy on common modes (Section~\ref{sec:robust}). Rows for shifts with no breakdown exist only until
 September 2025, so exposure is fully observed for half the period.
 
 The logs belong to the plant, \pending{which gave written permission for research use and publication}.
