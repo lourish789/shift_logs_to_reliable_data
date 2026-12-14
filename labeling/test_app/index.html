@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breakdown log labelling: test set</title>
+<meta name="claude:search" content="A shared labelling workbench for factory breakdown records. Each labeller reads one maintenance log entry (fault, root cause, fix) and tags its failure mode, cause and repair actions; team progress and agreement update live. Looks like a maintenance job card beside a tag form; an annotation or data-labelling tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a calm, dense labelling bench for a small research team
+   IDEA a maintenance job card from the plant floor that the labeller completes
+   PICTURE the record card itself, large, its three text fields as ruled lines
+   COLOUR white, ink #101418, concrete #d8d8d4 planes, safety yellow #ffe600 on the save action only
+   TYPE Hanken Grotesk 600 + Hanken Grotesk
+   LAYOUT laptop: card left, tag form right, team panel below; phone: card, form, sticky save bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#101418,#ecebe6);--soft:light-dark(#5a6068,#a9a8a2);--plane:light-dark(#efefeb,#252523);--rule:light-dark(#d8d8d4,#3a3a37);--yellow:#ffe600;--sel:light-dark(#101418,#ecebe6);--selink:light-dark(#ffffff,#141413);--warn:light-dark(#9a3412,#fdba74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 24px;padding:20px max(4vw,16px) 12px;border-bottom:1px solid var(--rule)}
+h1{font-size:clamp(24px,3vw,32px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+.meter{flex:1 1 260px;display:grid;gap:4px;font-size:14px;color:var(--soft)}
+.bar{height:8px;background:var(--plane);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .4s}
+.who{font-size:14px;color:var(--soft)}
+main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;padding:20px max(4vw,16px);max-width:1320px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--plane);border-radius:10px;padding:20px 22px;align-self:start;position:sticky;top:12px}
+@media(max-width:900px){.card{position:static}}
+.cardhead{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--soft);margin-bottom:14px}
+.cardhead b{color:var(--ink);font-weight:600}
+.tag{border:1px solid var(--rule);border-radius:99px;padding:0 8px;font-size:13px}
+.field{border-top:1px solid var(--rule);padding:12px 0 14px}
+.field span{display:block;font-size:13px;color:var(--soft);margin-bottom:2px}
+.field p{margin:0;font-size:19px;line-height:1.4;overflow-wrap:anywhere}
+.field p.none{color:var(--soft);font-style:italic;font-size:16px}
+.form{display:grid;gap:18px;align-content:start}
+.q h2{font-size:16px;margin:0 0 8px;font-weight:600}.q h2 small{font-weight:400;color:var(--soft);font-size:14px}
+.grp{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:6px 10px;align-items:start;margin-bottom:6px}
+@media(max-width:600px){.grp{grid-template-columns:minmax(0,1fr)}}
+.grp>span{font-size:13px;color:var(--soft);padding-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:8px;padding:7px 11px;min-height:40px;cursor:pointer;font-size:15px;line-height:1.2;text-align:left}
+.chip:hover{border-color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--sel);color:var(--selink);border-color:var(--sel)}
+.chip kbd{font:inherit;font-size:12px;opacity:.6;margin-right:4px}
+.chip:focus-visible,.btn:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:600px){.row2{grid-template-columns:minmax(0,1fr)}}
+select,textarea{width:100%;border:1px solid var(--rule);border-radius:8px;background:var(--bg);padding:9px 10px;font-size:16px;min-height:44px}
+textarea{resize:vertical;min-height:44px}
+label.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+label.chk input{width:20px;height:20px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;bottom:0;background:var(--bg);padding:10px 0;border-top:1px solid var(--rule)}
+.btn{border:1px solid var(--rule);background:var(--bg);border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:600}
+.btn.save{background:var(--yellow);border-color:#d4bf00;color:#101418}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.msg{font-size:14px;color:var(--warn)}
+.sub{padding:8px max(4vw,16px) 40px;max-width:1320px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:24px}
+.sub h2{font-size:18px;margin:0 0 10px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule)}th{font-weight:600;color:var(--soft);font-size:13px}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.recent button{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+details{border-top:1px solid var(--rule);padding:10px 0}summary{cursor:pointer;font-weight:600}
+dl{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 14px;font-size:14px;margin:10px 0}dt{font-weight:600}dd{margin:0;color:var(--soft)}
+@media(max-width:600px){dl{grid-template-columns:minmax(0,1fr)}dd{margin-bottom:6px}}
+.note{font-size:13px;color:var(--soft)}
+.done{padding:28px 0;font-size:18px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Test set labelling</h1>
+  <div class="meter"><div id="meterText">Loading records…</div><div class="bar"><i id="meterBar"></i></div></div>
+  <div class="who" id="who"></div>
+</header>
+<main>
+  <section class="card" aria-label="Record to label">
+    <div class="cardhead" id="cardHead"></div>
+    <div class="field"><span>Fault as written</span><p id="fFault"></p></div>
+    <div class="field"><span>Root cause as written</span><p id="fCause"></p></div>
+    <div class="field"><span>Fix as written</span><p id="fFix"></p></div>
+    <p class="note">Read all three lines. If the fault label and the written cause disagree, label what the cause and fix show actually happened.</p>
+  </section>
+  <section class="form" aria-label="Labels">
+    <div class="q"><h2>1. Failure mode <small>what went wrong on the machine</small></h2><div id="modes"></div></div>
+    <div class="q"><h2>2. Cause <small>why it went wrong · keys 1 to 9 for the first nine</small></h2><div class="chips" id="causes"></div></div>
+    <div class="q"><h2>3. Repair actions <small>pick all that apply</small></h2><div class="chips" id="acts"></div></div>
+    <div class="row2">
+      <div class="q"><h2><label for="comp">4. Main component <small>the part that failed or was worked on · Not stated if none</small></label></h2><select id="comp"></select></div>
+      <div class="q"><h2><label for="note">Note <small>optional</small></label></h2><textarea id="note" rows="1" maxlength="500" placeholder="Anything odd about this record"></textarea></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="unclear"> Hard or ambiguous record</label>
+    <div class="actions">
+      <button class="btn save" id="save">Save and next <span class="note" style="color:inherit">Enter</span></button>
+      <button class="btn" id="skip">Skip <span class="note">S</span></button>
+      <button class="btn" id="back">Back <span class="note">B</span></button>
+      <span class="msg" id="msg" role="status"></span>
+    </div>
+  </section>
+</main>
+<section class="sub">
+  <div>
+    <h2>Team progress</h2>
+    <table><thead><tr><th>Labeller</th><th style="text-align:right">Records</th><th style="text-align:right">Median time</th></tr></thead><tbody id="team"><tr><td colspan="3" class="note">No labels yet.</td></tr></tbody></table>
+    <p class="note" id="agree"></p>
+    <div id="ownerBox" hidden>
+      <button class="btn" id="copyCsv">Copy all labels as CSV</button> <span class="note" id="copyMsg"></span>
+    </div>
+    <h2 style="margin-top:22px">Your recent labels</h2>
+    <ul class="recent" id="recent"><li class="note">None yet.</li></ul>
+  </div>
+  <div>
+    <h2>Guidelines</h2>
+    <p class="note">These are the held-out test records for the benchmark. Label them on your own: do not look at model output or ask another labeller about a record. Records tagged double-labelled get a second label from someone else, so we can measure agreement. Your labels are saved under your account; the project team sees who labelled what. Records are anonymised plant logs: no names, dates or company.</p>
+    <details open><summary>Failure modes</summary><dl id="gModes"></dl></details>
+    <details><summary>Causes</summary><dl id="gCauses"></dl></details>
+    <details><summary>Repair actions</summary><dl id="gActs"></dl></details>
+    <details><summary>Rules of thumb</summary>
+      <ul class="note" style="font-size:14px">
+        <li>Label only what the record says. Many records are short or have empty fields: that is the data, not a mistake. Do not guess beyond the text.</li>
+        <li>Empty fix: None stated is ticked for you. Empty cause: Not stated is picked for you. Change them if the other fields say more.</li>
+        <li>Cause names only a part ("crusher", "900l belt", "faulty vibrator"): Faulty part, reason not given. If the fix shows the reason (sharpened, tightened, aligned), pick that reason instead.</li>
+        <li>No machine or component written and none can be inferred: component Not stated. The machine number is not part of the label.</li>
+        <li>Mode is the symptom (leak, cut fault, wrong weight); cause is the reason (worn part, wrong pressure).</li>
+        <li>"Pressure, temperature adjusted" with a leakage fault: mode is the leak, cause is Wrong settings.</li>
+        <li>Jaw misaligned causing bad cuts: mode is the cut fault, cause is Misalignment.</li>
+        <li>No fault label: infer the mode from the cause and fix. If you cannot, pick Cannot tell.</li>
+        <li>Product conversion or planned work: Changeover / planned work, even if a fault is written.</li>
+        <li>Spend about 15 seconds. Tick Hard or ambiguous rather than agonising.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+<script>
+{
+const MODES = [
+ ["Sealing","VERT_SEAL_LEAK","Vertical seal leak","Leak along the vertical (back, longitudinal) seal."],
+ ["Sealing","HORIZ_SEAL_LEAK","Horizontal seal leak","Leak at the top or bottom cross seal."],
+ ["Sealing","SEAL_LEAK_UNSPEC","Leak, side unknown","A leak or poor seal where the side is not stated."],
+ ["Sealing","SEAL_TEMPERATURE","Seal temperature / heater","Temperature out of range, heater or thermocouple fault, when no leak is described."],
+ ["Jaws","JAW_MISALIGN","Jaw misalignment / mechanism","Jaw out of line, jaw belt, cam, guide block, jaw skipping."],
+ ["Jaws","JAW_JAMMING","Jaw jamming","Jaw blocked, stuck or jammed, including product trapped in the jaw."],
+ ["Cutting","HORIZ_CUT_PERF","Horizontal cut / perforation","Pack not cut or perforated across, horizontal knife."],
+ ["Cutting","VERT_CUT_PERF","Vertical cut / perforation","Vertical perforation or cut fault."],
+ ["Cutting","SLITTING","Slitting","Slitting unit or slitting blade."],
+ ["Cutting","CUT_UNSPEC","Cut, direction unknown","Knife, blade or cutting fault with no direction stated."],
+ ["Dosing and feed","DOSING_WEIGHT","Dosing / fill weight","Wrong or irregular fill, low or over weight, dosing unit."],
+ ["Dosing and feed","AUGER","Auger","Auger screw, auger jamming, auger drive."],
+ ["Dosing and feed","SILO_FEED","Silo / hopper / feed","Silo, hopper, vibrator, stirrer, product feed, blockage."],
+ ["Film and print","FILM_TRACKING","Film tracking / reel","Overlapping, eye-mark shift, registration, reel, film wrinkles."],
+ ["Film and print","PRINT_CODING","Printer / coding","Date coder, printer, ink, laser coding."],
+ ["Drives and controls","BELT_DRIVE","Belt / bearing / drive","Belt, pulley, bearing or gear failure as the main fault."],
+ ["Drives and controls","CONTROL_ELEC","Electrical / control","Main alarm, HMI, PLC, servo, sensor, photocell, cable, power."],
+ ["Drives and controls","PNEU_GAS","Pneumatic / air / gas","Air pressure, cylinder, valve, vacuum, nitrogen."],
+ ["Other","CONTAM_CLEAN","Contamination / cleaning","Contamination, staining, cleaning, scraper."],
+ ["Other","UPSTREAM_ACCUM","Upstream stop / no product","Accumulation, factory stoppage, no powder or material."],
+ ["Other","TEABAG_HANDLING","Tea-bag handling","Stuck or lost tea bags, tag or thread units."],
+ ["Other","AUXILIARY","Auxiliary equipment","Extractor, conveyor, blender, case packer."],
+ ["Other","CHANGEOVER_PLANNED","Changeover / planned work","Product conversion, new SKU, planned maintenance. Not a failure."],
+ ["Other","OTHER","Other failure","A real failure that fits none of the above."],
+ ["Other","UNCLEAR","Cannot tell","The text does not say what failed."]];
+const CAUSES = [
+ ["WEAR_DAMAGE","Worn or damaged part","Worn, broken, cut, burnt, blunt, stiff or missing part."],
+ ["LOOSENING","Loose part","Work-loose bolt, taper lock, key, fastener."],
+ ["MISALIGNMENT","Misalignment","Jaw, knife, film or part out of alignment."],
+ ["SETTINGS","Wrong settings","Pressure, temperature, speed, timing or parameters off."],
+ ["MATERIAL","Material or product","Bad reel or film, powder quality, product supply."],
+ ["ELECTRICAL","Electrical or control","Sensor, cable, drive, PLC, power."],
+ ["BLOCKAGE","Blockage or contamination","Product build-up, jam, obstruction, dirt."],
+ ["PROCESS_HUMAN","Process or operator","Start-up, changeover, operator error, procedure."],
+ ["NOT_STATED","Not stated","No cause given, or it only repeats the fault (\"EXTRACTOR FAULT\" / \"extractor fault\")."],
+ ["PART_FAULT","Faulty part, reason not given","The cause names a part beyond the fault but not why it failed: \"900l belt\", \"crusher\", \"poor vibration\"."],
+ ["UNKNOWN_REFERRED","Unknown or referred","\"Unknown yet\", \"pending\", \"see electrical report\"."],
+ ["OTHER_CAUSE","Other cause","A real cause that fits none of the above. Say what it is in the note."]];
+const ACTS = [
+ ["ADJUST","Adjust","Change a setting: pressure, temperature, parameter."],
+ ["ALIGN","Align","Re-align or centre a part."],
+ ["REPLACE","Replace","Fit a new or different part."],
+ ["REPAIR","Repair / service","Service, weld, rework or refix a part."],
+ ["TIGHTEN","Tighten","Fasten a loose part."],
+ ["CLEAN","Clean / clear","Clean, clear a blockage, remove product."],
+ ["RESET","Reset / restart","Reset an alarm, drive or programme; restart."],
+ ["LUBRICATE","Lubricate","Grease or oil."],
+ ["NONE_STATED","None stated","The fix is not described."]];
+const COMPS = ["","Sealing jaw","Sealing roller or shaft","Heater or thermocouple","Spring","Knife or blade","Auger","Vibrator","Belt","Bearing","Cam or guide","Fastener (bolt, taper lock, key)","Drive shaft, gear, chain or sprocket","Servo motor or drive","Sensor or photocell","PLC, HMI or cable","Pneumatic cylinder or valve","Compressor or nitrogen unit","Vacuum or extractor","Scraper","Conveyor","Dosing head, cup or funnel","Film reel or reel holder","Printer or coder","Hopper or silo","Tea-bag unit (die cut, anvil, extracting roller, guide)","Other","Not stated"];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let items = [], byId = {}, order = [], me = null, db = null, user = null, canWrite = true;
+const all = {};            // uid -> {itemId: label}
+const subs = {};
+let cur = null, curStart = 0, skipped = new Set(), hist = [], sel = blank(), names = {};
+function blank(){ return {mode:null, cause:null, actions:[], comp:"", unclear:false, note:""}; }
+
+// ---------- form ----------
+function buildForm(){
+  const groups = [...new Set(MODES.map(m => m[0]))];
+  $("modes").innerHTML = groups.map(g => `<div class="grp"><span>${esc(g)}</span><div class="chips">${
+    MODES.filter(m => m[0] === g).map(m => `<button class="chip" type="button" data-mode="${m[1]}" aria-pressed="false" title="${esc(m[3])}">${esc(m[2])}</button>`).join("")}</div></div>`).join("");
+  $("causes").innerHTML = CAUSES.map((c, i) => `<button class="chip" type="button" data-cause="${c[0]}" aria-pressed="false" title="${esc(c[2])}">${i < 9 ? `<kbd>${i+1}</kbd>` : ""}${esc(c[1])}</button>`).join("");
+  $("acts").innerHTML = ACTS.map(a => `<button class="chip" type="button" data-act="${a[0]}" aria-pressed="false" title="${esc(a[2])}">${esc(a[1])}</button>`).join("");
+  $("comp").innerHTML = COMPS.map(c => `<option value="${esc(c)}">${c ? esc(c) : "Choose…"}</option>`).join("");
+  $("gModes").innerHTML = MODES.map(m => `<dt>${esc(m[2])}</dt><dd>${esc(m[3])}</dd>`).join("");
+  $("gCauses").innerHTML = CAUSES.map(c => `<dt>${esc(c[1])}</dt><dd>${esc(c[2])}</dd>`).join("");
+  $("gActs").innerHTML = ACTS.map(a => `<dt>${esc(a[1])}</dt><dd>${esc(a[2])}</dd>`).join("");
+  $("modes").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (!b) return; sel.mode = b.dataset.mode; paint(); });
+  $("causes").addEventListener("click", e => { const b = e.target.closest("[data-cause]"); if (!b) return; sel.cause = b.dataset.cause; paint(); });
+  $("acts").addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act;
+    if (a === "NONE_STATED") sel.actions = sel.actions.includes(a) ? [] : [a];
+    else { sel.actions = sel.actions.filter(x => x !== "NONE_STATED"); sel.actions = sel.actions.includes(a) ? sel.actions.filter(x => x !== a) : [...sel.actions, a]; }
+    paint(); });
+  $("comp").addEventListener("change", e => sel.comp = e.target.value);
+  $("note").addEventListener("input", e => sel.note = e.target.value);
+  $("unclear").addEventListener("change", e => sel.unclear = e.target.checked);
+  $("save").addEventListener("click", save);
+  $("skip").addEventListener("click", () => { if (cur) skipped.add(cur.id); advance(); });
+  $("back").addEventListener("click", goBack);
+  $("copyCsv").addEventListener("click", copyCsv);
+  $("recent").addEventListener("click", e => { const b = e.target.closest("[data-item]"); if (b) show(byId[b.dataset.item]); });
+  document.addEventListener("keydown", e => {
+    if (e.target.matches("textarea,input,select")) return;
+    if (e.key === "Enter" && !e.target.matches(".btn,summary")) { e.preventDefault(); save(); }
+    else if (e.key === "s" || e.key === "S") { if (cur) skipped.add(cur.id); advance(); }
+    else if (e.key === "b" || e.key === "B") goBack();
+    else if (/^[1-9]$/.test(e.key)) { sel.cause = CAUSES[+e.key - 1][0]; paint(); }
+  });
+}
+function paint(){
+  document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === sel.mode));
+  document.querySelectorAll("[data-cause]").forEach(b => b.setAttribute("aria-pressed", b.dataset.cause === sel.cause));
+  document.querySelectorAll("[data-act]").forEach(b => b.setAttribute("aria-pressed", sel.actions.includes(b.dataset.act)));
+  $("comp").value = sel.comp; $("note").value = sel.note; $("unclear").checked = sel.unclear;
+  $("save").disabled = !cur || !canWrite;
+}
+function setText(id, v){ const p = $(id); p.textContent = v || "Not recorded"; p.className = v ? "" : "none"; }
+function show(it){
+  cur = it || null; msg("");
+  if (!cur){ $("cardHead").innerHTML = ""; ["fFault","fCause","fFix"].forEach(i => setText(i, "")); $("fFault").parentElement.parentElement.querySelector(".note").textContent = "Every record has its labels. Thank you."; sel = blank(); paint(); return; }
+  const mine = me && all[me] && all[me][cur.id];
+  sel = mine ? {mode:mine.mode, cause:mine.cause, actions:[...(mine.actions||[])], comp:mine.comp||"", unclear:!!mine.unclear, note:mine.note||""} : blank();
+  // an empty field is filled by rule, never by a model: no fix written -> None stated; no cause written -> Not stated
+  if (!mine){ if (!cur.fix) sel.actions = ["NONE_STATED"]; if (!cur.cause) sel.cause = "NOT_STATED"; }
+  $("cardHead").innerHTML = `<b>Record ${esc(cur.id)}</b><span>${cur.line ? "Line " + esc(cur.line) : "Line not recorded"}</span><span>${cur.machine ? "Machine " + esc(cur.machine) : "Machine not recorded"}</span><span>${cur.downtime != null ? esc(cur.downtime) + " min down" : "downtime not recorded"}</span>${cur.ov ? '<span class="tag">double-labelled</span>' : ""}${mine ? '<span class="tag">editing your label</span>' : ""}`;
+  setText("fFault", cur.fault); setText("fCause", cur.cause); setText("fFix", cur.fix);
+  curStart = Date.now(); paint();
+}
+function msg(t){ $("msg").textContent = t; }
+
+// ---------- assignment ----------
+function seeded(str){ let h = 2166136261; for (const c of str){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; }; }
+function shuffle(a, r){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function makeOrder(uid){
+  const r = seeded(uid || "anon");
+  const ov = shuffle(items.filter(i => i.ov).map(i => i.id), r), rest = shuffle(items.filter(i => !i.ov).map(i => i.id), r);
+  const out = []; let a = 0, b = 0;
+  while (a < ov.length || b < rest.length){ for (let k = 0; k < 4 && b < rest.length; k++) out.push(rest[b++]); if (a < ov.length) out.push(ov[a++]); }
+  return out;
+}
+function count(id){ let n = 0; for (const u in all) if (all[u][id]) n++; return n; }
+function mineHas(id){ return !!(me && all[me] && all[me][id]); }
+function nextId(){
+  for (const id of order) if (!mineHas(id) && !skipped.has(id) && count(id) < (byId[id].ov ? 2 : 1)) return id;
+  for (const id of order) if (!mineHas(id) && !skipped.has(id) && count(id) < 2) return id;
+  return null;
+}
+function advance(){ const id = nextId(); show(id ? byId[id] : null); }
+function goBack(){ const id = hist.pop(); if (id) show(byId[id]); }
+
+// ---------- saving ----------
+let saving = false;
+async function save(){
+  if (!cur || saving) return;
+  if (!sel.mode || !sel.cause || !sel.comp){ msg("Pick a failure mode, a cause and a component first."); return; }
+  if (!db || !me){ msg("Not connected: sign in to claude.ai to save labels."); return; }
+  const doc = {item:cur.id, mode:sel.mode, cause:sel.cause, actions:sel.actions.length ? sel.actions : ["NONE_STATED"], comp:sel.comp, unclear:sel.unclear, note:sel.note.slice(0, 500), ms:Math.min(Date.now() - curStart, 600000), at:Date.now()};
+  saving = true; $("save").disabled = true;
+  try {
+    await db.doc(`labels/${me}/items/${cur.id}`).set(doc);
+    all[me] = {...(all[me] || {}), [cur.id]: doc};
+    await db.doc(`labels/${me}`).set({n:Object.keys(all[me]).length, at:Date.now()});
+    hist.push(cur.id); if (hist.length > 50) hist.shift();
+    saving = false; refresh(); advance();
+  } catch (e){
+    saving = false; paint();
+    if (e && e.code === "invalid_argument"){ canWrite = false; msg("You can view but not save. Ask the owner for Contributor access."); paint(); }
+    else msg("Not saved (" + esc(e && (e.code || e.message) || "error") + "). Try again.");
+  }
+}
+
+// ---------- team stats ----------
+function median(a){ if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; }
+async function refresh(){
+  const labelled = items.filter(i => count(i.id) > 0).length, need = items.reduce((s, i) => s + (i.ov ? 2 : 1), 0);
+  const given = items.reduce((s, i) => s + Math.min(count(i.id), i.ov ? 2 : 1), 0);
+  $("meterText").textContent = `${labelled.toLocaleString()} of ${items.length.toLocaleString()} records labelled · ${Math.round(given / need * 100)}% of the plan done · you: ${me && all[me] ? Object.keys(all[me]).length : 0}`;
+  $("meterBar").style.width = (given / need * 100) + "%";
+  const uids = Object.keys(all).filter(u => Object.keys(all[u]).length).sort((a, b) => Object.keys(all[b]).length - Object.keys(all[a]).length);
+  if (user && uids.length){ try { const ps = await user.profiles(uids); for (const u of uids) names[u] = (ps[u] && ps[u].name) || ""; } catch (e) {} }
+  $("team").innerHTML = uids.length ? uids.map((u, i) => { const L = Object.values(all[u]), m = median(L.map(x => x.ms || 0));
+    return `<tr><td>${esc(names[u] || "Labeller " + (i + 1))}${u === me ? " (you)" : ""}</td><td class="n">${L.length}</td><td class="n">${m != null ? Math.round(m / 1000) + " s" : ""}</td></tr>`; }).join("") : '<tr><td colspan="3" class="note">No labels yet.</td></tr>';
+  // agreement on records labelled by two or more people
+  let pairs = 0, agreeM = 0, agreeC = 0;
+  for (const it of items){ const L = uids.map(u => all[u][it.id]).filter(Boolean); if (L.length < 2) continue; pairs++; if (L[0].mode === L[1].mode) agreeM++; if (L[0].cause === L[1].cause) agreeC++; }
+  $("agree").textContent = pairs ? `Double-labelled so far: ${pairs} records. Same failure mode on ${Math.round(agreeM / pairs * 100)}%, same cause on ${Math.round(agreeC / pairs * 100)}%.` : "Agreement appears once records have two labels.";
+  const mineL = me && all[me] ? Object.values(all[me]).sort((a, b) => b.at - a.at).slice(0, 8) : [];
+  $("recent").innerHTML = mineL.length ? mineL.map(l => `<li><button type="button" data-item="${esc(l.item)}">${esc(l.item)}</button> · ${esc((MODES.find(m => m[1] === l.mode) || [, , l.mode])[2])}</li>`).join("") : '<li class="note">None yet.</li>';
+}
+async function copyCsv(){
+  const head = ["item","labeller","mode","cause","actions","component","unclear","note","ms","at"];
+  const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const rows = [head.join(",")];
+  for (const u in all) for (const l of Object.values(all[u])) rows.push([l.item, u, l.mode, l.cause, (l.actions || []).join("|"), l.comp, l.unclear ? 1 : 0, l.note, l.ms, l.at].map(q).join(","));
+  try { await navigator.clipboard.writeText(rows.join("\n")); $("copyMsg").textContent = `Copied ${rows.length - 1} labels.`; }
+  catch (e) { $("copyMsg").textContent = "Copy was blocked by the browser."; }
+}
+
+// ---------- boot ----------
+function watch(uid){
+  if (subs[uid]) return;
+  subs[uid] = db.collection(`labels/${uid}/items`).onSnapshot(s => {
+    const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); all[uid] = m; loaded();
+  }, () => {});
+}
+let firstData = false, timer = null;
+function loaded(){ if (!firstData){ firstData = true; clearTimeout(timer); msg(""); if (!cur || !mineHas(cur.id)) advance(); } refresh(); }
+async function boot(){
+  try { const r = await fetch("items.json"); items = await r.json(); }
+  catch (e) { $("meterText").textContent = "Could not load the records."; return; }
+  items.forEach(i => byId[i.id] = i);
+  buildForm(); order = makeOrder("anon"); advance(); refresh();
+  if (!window.claude || !window.claude.use){ msg("Open this page on claude.ai to save labels."); return; }
+  const [d, u] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+  db = d; user = u;
+  if (!db || !user){ msg("Sign in to claude.ai to save labels."); return; }
+  me = await user.id();
+  if (!me){ msg("Sign in to claude.ai to save labels."); db = null; return; }
+  try { const w = await user.can("data.write"); if (w === false){ canWrite = false; msg("You can view but not save. Ask the owner for Contributor access."); } } catch (e) {}
+  try { const ed = await user.canEdit(); $("ownerBox").hidden = !ed; } catch (e) {}
+  try { const p = await user.me(); if (p && p.name) $("who").textContent = "Labelling as " + p.name; } catch (e) {}
+  order = makeOrder(me);
+  timer = setTimeout(() => { if (!firstData) msg("Shared labels can't be reached yet; your work may not save."); }, 10000);
+  watch(me);
+  db.collection("labels").onSnapshot(s => { s.docs.forEach(d => watch(d.id)); loaded(); }, () => { clearTimeout(timer); });
+}
+boot();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# plant data and private keys never go into git
+data/*
+!data/taxonomy_v0.csv
+results/
+*_PRIVATE.csv
+data/private_terms.json
+*.zip
+*.docx
+# labelled records and anything holding plant text
+labeling/label_items.json
+labeling/test_app/items.json
+labeling/claude/
+labeling/labels_claude*.csv
+labeling/labels_human.csv
+labeling/adjudicate.csv
+labeling/review_*.csv
+# python and notebook clutter
+__pycache__/
+.ipynb_checkpoints/
+*.pkl

@@ -1,0 +1,467 @@
+% Deep Learning Indaba submission, IJCAI template, double-blind.
+% Compile with the IJCAI author kit: put ijcai26.sty (or the year the call names) and named.bst next to this file.
+% Red [..] marks = numbers or facts still to come (human labels, Colab runs, permission). Search for \pending.
+\typeout{IJCAI--Indaba submission}
+\documentclass{article}
+\pdfpagewidth=8.5in
+\pdfpageheight=11in
+\usepackage{ijcai26}
+\usepackage{times}
+\usepackage{soul}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[small]{caption}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\urlstyle{same}
+
+\newcommand{\pending}[1]{\textcolor{red}{[#1]}}
+\newcommand{\pmsd}[2]{#1\,{\scriptsize$\pm$#2}}
+
+\title{From Shift Logs to Reliability Data:\\A Benchmark for Maintenance Text from African Manufacturing}
+
+% Double-blind: no names, affiliations or acknowledgements in the submitted version.
+\author{Anonymous submission}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Factories in Africa record breakdowns in free text, and that text rarely becomes reliability data.
+We introduce a benchmark built from 16 months of shift logs at a Nigerian food-packaging plant:
+13,475 breakdown events and 28,093 hours of downtime from 127 machines, written by technicians in
+Nigerian English with 843 spellings of the fault label alone. We define an ISO 14224-aligned taxonomy
+(25 failure modes, 12 causes, 9 repair actions, 27 components) and label 1,482 records, using a large language
+model as a pre-annotator and two human annotators for the test set
+(Cohen's $\kappa$ = \pending{x.xx}; LLM--human agreement \pending{x.xx}).
+On failure-mode normalisation, a fine-tuned AfroXLMR-small reaches \pending{0.852} macro-F1, but a
+character n-gram classifier that runs on a laptop CPU is within \pending{0.033}. AfroXLMR beats its parent
+XLM-R by 0.10 macro-F1, a gap that brief pre-training on the plant's keyword-rule labels closes.
+The fault field alone, which is all a technician has when a machine stops, predicts the component and cause
+far less well (macro-F1 0.38 and 0.41, against 0.85 and 0.79 from the full record), and repair time only weakly.
+In a next-7-day failure forecast per machine, normalised failure modes beat raw fault strings by
+0.20--0.29 AUROC, because raw spellings drift over time, but they add little over simple event counts.
+We release the taxonomy, guidelines, models and code\pending{, and the anonymised data with the owner's permission}.
+\end{abstract}
+
+%=====================================================================
+\section{Introduction}
+
+Unplanned downtime on automated packaging lines is a leading cost for fast-moving consumer goods (FMCG)
+manufacturers in Nigeria \cite{eti2004tpm}. Vertical form-fill-seal (VFFS) machines run at high speed, so one
+sealing, cutting or dosing fault stops a line and wastes product. Most of the evidence needed to reduce those
+stops already exists: technicians write down every breakdown, shift by shift. It is rarely used, because it is
+written in free text.
+
+The text is hard to use. One failure mode appears under dozens of spellings (``VERTICAL LEAKAGE'',
+``vertical leakages'', ``VERICAL LEAKAGE''); causes are short phrases such as ``worl loose taper lock'';
+about one record in ten has no fault label at all. Before any reliability analysis, an engineer cleans the
+text by hand. A recent reliability-centred maintenance study at the plant we study did exactly that for four
+machines and 212 events, concluded that the data were too limited for statistical modelling, and fell back
+on qualitative scoring \cite{anon2026rcm}. The full archive is about 60 times larger.
+
+Technical language processing (TLP), the application of NLP to maintenance records, is an active field
+\cite{brundage2021tlp}, but its public resources come from Australian mining
+\cite{stewart2023llmfmc,bikaun2024maintnorm,bikaun2024maintie} and North American and European industry
+\cite{akhbardeh2020maintnet}. We found no public benchmark of maintenance text from African industry, and none
+in Nigerian English. Equipment, vocabulary and writing conventions differ, so it is an open question how well
+current methods transfer, and whether the effort of normalising such logs pays off downstream.
+
+We study that question on a full plant archive. Our contributions:
+\begin{enumerate}
+  \item \textbf{Data.} A cleaned, anonymised corpus of 13,475 breakdown events (28,093 downtime hours,
+        127 machines, February 2025 to May 2026), and a reproducible pipeline that recovers it from
+        inconsistent monthly workbooks (Section~\ref{sec:data}).
+  \item \textbf{Annotation.} An ISO 14224-aligned taxonomy and 1,482 labelled records. A large language model
+        (LLM) pre-annotates all records; two humans label the test set blind, so we report both human--human
+        and LLM--human agreement (Section~\ref{sec:annotation}).
+  \item \textbf{Benchmark.} Rules, fuzzy matching, TF-IDF, frozen sentence encoders and fine-tuned
+        multilingual encoders on four normalisation tasks, plus two practical tasks: diagnosing from the fault
+        field alone, and predicting repair time (Sections~\ref{sec:tasks}--\ref{sec:results}).
+  \item \textbf{Downstream test.} A per-machine failure forecast with and without normalised text, which tests
+        whether normalisation turns these logs into usable reliability data (Section~\ref{sec:forecast}).
+\end{enumerate}
+
+%=====================================================================
+\section{Related Work}
+
+\paragraph{Maintenance text.}
+\citet{brundage2021tlp} frame TLP as the adaptation of NLP to the short, jargon-heavy texts of maintenance work.
+MaintNet collects maintenance logbooks from aviation, automotive and facility domains \cite{akhbardeh2020maintnet}.
+\citet{stewart2023llmfmc} classify 626 mining work-order observations into 22 ISO 14224 failure-mode codes and find a
+fine-tuned GPT-3.5 (F1 0.80) well ahead of a standard text classifier (0.60).
+MaintNorm \cite{bikaun2024maintnorm} provides 12,000 mining work orders for lexical normalisation and masking,
+and MaintIE \cite{bikaun2024maintie} provides entity and relation annotations, built by labelling with a model
+and having experts review the output, the design we also follow. Recent work uses LLMs to label wind-turbine
+logs \cite{windturbine2026} and to route industrial work orders to ISO 14224 codes \cite{agentic2026workorders}.
+None of these covers African industry, and none tests whether normalised labels improve failure forecasting.
+
+\paragraph{LLMs as annotators and weak supervision.}
+LLM labels can match or beat crowd workers on some text-classification tasks \cite{gilardi2023chatgpt},
+but agreement with domain experts must be measured, not assumed. Keyword rules are a classic source of weak
+labels \cite{ratner2017snorkel}; we use them for pre-training and as a baseline.
+
+\paragraph{Encoders for African contexts.}
+AfroXLMR adapts XLM-R \cite{conneau2020xlmr} to 17 African languages and English by continued pre-training
+\cite{alabi2022afroxlmr}. Domain-adaptive pre-training on in-domain text often helps classification
+\cite{gururangan2020dontstop}. Our text is English, but Nigerian English with local spelling and
+code-switched fragments, so we test whether African adaptation helps by comparing AfroXLMR with XLM-R.
+
+%=====================================================================
+\section{Data}\label{sec:data}
+
+\paragraph{Source.}
+The plant's engineering team keeps one workbook per month (17 files). Each holds daily shift logs, summaries of
+stops over 60 minutes, technician MTBF/MTTR summaries and loss trees. A log row records shift, date, product line,
+machine, downtime in minutes, technician, daily efficiency, fault description, root cause and solution, and
+sometimes spare parts and preventive measures.
+
+\paragraph{Consolidation and cleaning.}
+Every monthly workbook re-copies sheets from earlier months, and sheet names do not match their contents (May 2025
+data sit in a sheet named ``MARCH. RAW DATA''). We detect log sheets by their header row and keep, for each calendar
+day, only the sheet with the most rows for that day, which yields 21,529 rows; 21,025 survive cleaning, and
+472 exact duplicate events are dropped. One workbook lost every letter ``M'' in its headers and some cells
+(``ACHINE NO''); machine IDs were restored by pattern. Values shifted into the wrong column were set to missing,
+and 32 rows with impossible dates were dropped. 813 events (6\%) lack a machine ID and about 1,240 lack a fault
+label, recording only a cause and a fix.
+
+\paragraph{Anonymisation.}
+Technician names become stable codes, product lines become codes, and brand names in the text become [BRAND].
+The plant is not named. No per-technician result is reported.
+
+Table~\ref{tab:data} summarises the corpus. The 12,382 events with text collapse to 8,349 distinct
+(fault, cause, fix) triples: the same few phrasings recur, but the long tail is long. Records are terse and
+often incomplete: the median record has 11 words across all three fields, 29\% have 8 or fewer, and the fault,
+cause and fix fields are each empty in about one record in eight. Cause fields often name a part
+(``900l belt'', ``crusher'') or defer to another document (``see electrical report''), and 6\% of events lack a
+machine ID. We keep such records: they are what a plant's text-mining system will see.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lr}
+\toprule
+Breakdown events & 13,475 \\
+Downtime & 28,093 h \\
+Production days (2 Feb 2025 -- 29 May 2026) & 409 \\
+Machines (with $\geq$50 events) & 127 (45) \\
+Product lines & 6 \\
+Events with free text & 12,382 \\
+Distinct fault-label spellings & 843 \\
+Distinct root-cause / solution strings & 4,621 / 5,921 \\
+Distinct (fault, cause, fix) triples & 8,349 \\
+Median downtime per event & 85 min \\
+\bottomrule
+\end{tabular}
+\caption{The corpus after consolidation and cleaning.}
+\label{tab:data}
+\end{table}
+
+%=====================================================================
+\section{Taxonomy and Annotation}\label{sec:annotation}
+
+\paragraph{Taxonomy.}
+Each record gets four labels (Table~\ref{tab:taxonomy}). The schemes follow the subsystems of the plant's VFFS
+machines and the failure-mode / failure-cause split of ISO 14224 \cite{iso14224}. A failure mode names the
+subsystem and symptom in the fault field (e.g.\ vertical seal leak); the cause names why it happened
+(e.g.\ loose part); actions name what the technician did.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{p{1.45cm}p{5.9cm}}
+\toprule
+Label & Classes \\
+\midrule
+Failure mode & 25 in 7 groups: sealing (4), jaws (2), cutting (4), dosing and feed (3), film and print (2),
+drives and controls (3), other (7, incl.\ planned changeover) \\
+Cause & 12: worn/damaged, loose, misaligned, wrong setting, material, electrical/control, blockage,
+process/operator, faulty part (reason not given), unknown or referred, other, not stated \\
+Actions & multi-label, 9: adjust, align, replace, repair, tighten, clean, reset, lubricate, none stated \\
+Component & 27, e.g.\ sealing jaw, belt, knife, heater, vibrator, scraper, vacuum extractor, conveyor \\
+\bottomrule
+\end{tabular}
+\caption{Label schemes.}
+\label{tab:taxonomy}
+\end{table}
+
+\paragraph{Sample.}
+We draw 1,482 of the 8,349 distinct triples, stratified by a keyword-rule label: at least 30 per class where
+available, the rest in proportion to event frequency. 110 sampled records have no fault label. Dates, technician
+codes and the rule label are hidden from annotators.
+
+\paragraph{LLM pre-annotation.}
+To make labelling feasible in the time available, an LLM (Claude Opus 5.5) labelled all 1,482 records under the
+written guideline, reading them in batches sorted by fault text so that spelling variants appear together. It
+flagged 61 records (4.1\%) as unclear: about 25 whose fault field contradicts the written cause or fix, about 10 that
+report several faults at once, about 10 that name a part but not its subsystem, and a few with almost no text.
+Its failure mode matches the keyword rules on 82.5\% of records.
+
+\paragraph{Taxonomy revision.}
+A pilot of the labelling tool showed two gaps in the first version (9 causes, 20 components). Many cause fields
+name the failed part without a reason, or say the cause is unknown or recorded elsewhere, and the LLM had filed
+83 such records under \emph{not stated}; and 127 records named components outside the list, mostly scrapers,
+vacuum extractors, conveyors, drive shafts and the tea-bag units of one line. We added three causes (faulty
+part, reason not given; unknown or referred; other) and seven components, relabelled the affected records
+(55 causes and 121 components changed), and froze the scheme before human labelling. The failure-mode scheme
+did not change. In the tool, an empty fix field pre-selects \emph{none stated} and an empty cause field
+\emph{not stated}; this is a fixed rule, not a model suggestion, so labellers never see a model's label.
+
+\paragraph{Human labels.}
+Two annotators, \pending{a mechanical engineer who collected the logs and a second engineer}, each label all 445
+test records in a web tool that shows only the record text, never the LLM or rule labels; disagreements are
+adjudicated by the domain expert. One test set serves every task (Section~\ref{sec:tasks}). We report Cohen's $\kappa$
+\cite{cohen1960kappa} between the two humans and between the LLM and the human labels
+(Table~\ref{tab:agreement}). LLM labels serve as training data only, so no model is scored against the labeller
+that trained it.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+ & Failure mode $\kappa$ & Cause $\kappa$ \\
+\midrule
+Human vs human (n=445) & \pending{x.xx} & \pending{x.xx} \\
+LLM vs human (n=445) & \pending{x.xx} & \pending{x.xx} \\
+Keyword rules vs human (n=445) & \pending{x.xx} & -- \\
+\bottomrule
+\end{tabular}
+\caption{Agreement on the test set. \pending{Fill once human labels close.}}
+\label{tab:agreement}
+\end{table}
+
+%=====================================================================
+\section{Tasks and Models}\label{sec:tasks}
+
+\paragraph{Normalisation tasks.}
+Input is the fault, cause and fix text, lower-cased and joined as \texttt{fault: \dots{} | cause: \dots{} | fix: \dots}.
+We predict failure mode (single label), cause (single label), component (single label, records with a fault field)
+and repair actions (multi-label). Data are split 70/30, stratified by failure mode, with seed 13 (1,037 train, 445 test). The same 445 test
+records serve every task, so humans label them once; a test record whose cause or component class never occurs
+in training is left out of that task. The catch-all labels \emph{cannot tell} (failure mode) and \emph{other cause}
+(3 records) stay in the data but are not prediction targets.
+
+\paragraph{Fault-only triage.}
+When a machine stops, the technician knows only the symptom. We therefore also predict cause and component from
+the fault field alone, on the same records and split as the full-text model, restricted to records that have a
+fault field and, for cause, a cause that gives a reason (not \emph{not stated}, \emph{unknown} or
+\emph{faulty part}): 386 and 390 test records.
+
+\paragraph{Repair time.}
+From the fault field alone, we predict repair time in three bands (under 1\,h, 1--3\,h, over 3\,h) for all 11,532
+events with a fault field. This task needs no annotation, and we split it by date: train before 1 February 2026
+(8,754 events), test after (2,778), so it also measures drift over time.
+
+\paragraph{Models.}
+\begin{itemize}
+  \item \textbf{Keyword rules}: 22 regular expressions over the fault label, falling back to the cause.
+  \item \textbf{Fuzzy nearest neighbour}: character n-gram similarity to the closest training record.
+  \item \textbf{TF-IDF + LR}: character 2--5-grams and word 1--2-grams, logistic regression with balanced
+        class weights.
+  \item \textbf{Frozen encoders + LR}: BGE-small \cite{xiao2023bge} and MiniLM \cite{wang2020minilm}
+        sentence embeddings.
+  \item \textbf{Fine-tuned encoders}: AfroXLMR-small and -base \cite{alabi2022afroxlmr}, XLM-R-base
+        \cite{conneau2020xlmr} as a control for African adaptation.
+        Two variants add a first stage: \emph{silver}, two epochs on keyword-rule labels of 7,964 distinct event
+        texts (test texts excluded), and \emph{DAPT}, three epochs of masked-language-model training on the
+        unlabelled log texts \cite{gururangan2020dontstop}.
+\end{itemize}
+Fine-tuning uses AdamW, 6 epochs, batch 16, maximum 96 tokens and linear warm-up, on one T4 GPU, with three seeds;
+we report mean and standard deviation. We compare systems with a paired bootstrap over test records
+(2,000 resamples) and report 95\% intervals \cite{efron1993bootstrap}. The main metric is macro-F1, because
+rare failure modes matter for maintenance as much as common ones.
+
+%=====================================================================
+\section{Results}\label{sec:results}
+
+\pending{All normalisation scores below are measured against LLM labels and will be replaced by scores on the
+adjudicated human test labels.}
+
+\subsection{Normalisation}
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{3}{c}{Failure mode} & Cause \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-5}
+Method & Macro-F1 & Acc. & No fault & Macro-F1 \\
+\midrule
+Majority class & 0.009 & 0.115 & 0.000 & 0.039 \\
+Fuzzy nearest neighbour & 0.565 & 0.571 & 0.344 & 0.421 \\
+Keyword rules & 0.746 & 0.820 & 0.625 & -- \\
+TF-IDF + LR & 0.819 & 0.863 & 0.656 & 0.699 \\
+MiniLM + LR & 0.820 & 0.867 & 0.781 & 0.620 \\
+BGE-small + LR & 0.828 & 0.885 & 0.750 & 0.641 \\
+\midrule
+AfroXLMR-small & \pmsd{0.833}{.018} & 0.914 & 0.823 & \pending{} \\
+\quad + silver & \pmsd{0.852}{.003} & 0.916 & 0.844 & -- \\
+\quad + DAPT & \pmsd{0.822}{.007} & 0.912 & 0.823 & \pending{} \\
+AfroXLMR-base & \pmsd{0.779}{.026} & 0.903 & 0.760 & \pending{} \\
+\quad + silver & \pmsd{0.845}{.013} & 0.911 & 0.813 & -- \\
+XLM-R-base & \pmsd{0.683}{.038} & 0.846 & 0.594 & \pending{} \\
+\quad + silver & \pmsd{0.839}{.011} & 0.915 & 0.844 & -- \\
+\bottomrule
+\end{tabular}
+\caption{Normalisation on the 445 test records (444 for cause). ``No fault'': accuracy on the 32 test records
+without a fault label. Fine-tuned rows: mean (and s.d.) over three seeds.}
+\label{tab:norm}
+\end{table}
+
+Table~\ref{tab:norm} shows four findings.
+
+\emph{Learned models beat the rules, most of all where the rules have nothing to read.} TF-IDF improves on the keyword
+rules by 0.07 macro-F1. On records without a fault label, TF-IDF, the frozen encoders and the fine-tuned models
+gain 0.03--0.22 accuracy over the rules, because the cause and fix still describe the failure.
+
+\emph{Fine-tuning helps, but less than its cost suggests.} The best model, AfroXLMR-small with silver pre-training,
+beats TF-IDF by 0.033 macro-F1 (95\% CI $-0.008$ to $0.086$) and BGE-small by 0.024 ($-0.022$ to $0.074$).
+Accuracy rises more clearly (0.916 against 0.863). The gains sit on frequent classes such as film tracking
+(+0.19 F1) and horizontal seal leak (+0.15), while planned changeover, with three test records, drops to zero.
+\pending{Cause comparison on taxonomy v1.}
+TF-IDF reaches $0.855 \pm 0.035$ macro-F1 for failure mode in 5-fold cross-validation and 0.900 micro-F1 for
+repair actions.
+
+\emph{Silver pre-training stabilises training.} It lifts AfroXLMR-base from 0.779 to 0.845 (paired difference
+0.066, CI 0.034 to 0.097) and cuts the seed s.d.\ of AfroXLMR-small from 0.018 to 0.003. The keyword rules and the LLM
+labeller may share conventions, which could inflate this gain; the human test labels control for that.
+
+\emph{African adaptation helps, until silver labels close the gap.} Fine-tuned directly, AfroXLMR-base beats
+XLM-R-base, the model it was adapted from, by 0.096 macro-F1 for failure mode (95\% CI 0.067 to 0.119) and
+\pending{0.076} for cause \pending{(0.036 to 0.109)}. With silver pre-training first, the gap disappears (0.005, $-0.016$ to $0.028$): XLM-R
+gains 0.156 from silver labels, AfroXLMR-base 0.066. Continued pre-training on African text and pre-training on
+rule labels from this plant seem to supply overlapping knowledge, such as the vocabulary of Nigerian shift
+logs, and only the second needs no new model.
+
+\emph{Domain-adaptive pre-training adds little.} Three epochs of masked-language-model training on the log texts
+change AfroXLMR-small by $-0.011$ for failure mode ($-0.036$ to $0.017$) and \pending{$+0.015$} for cause
+\pending{($-0.010$ to $0.039$)}.
+
+\subsection{Fault-Only Triage and Repair Time}
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+Task and input & TF-IDF & AfroXLMR-small \\
+\midrule
+Cause, full record & 0.790 & \pending{} \\
+Cause, fault field only & 0.409 & \pending{} \\
+Component, full record & 0.848 & \pending{} \\
+Component, fault field only & 0.383 & \pending{} \\
+\midrule
+Repair time, fault field only & 0.326 & \pmsd{0.219}{.020} \\
+\quad majority class / machine prior & \multicolumn{2}{c}{0.207 / 0.221} \\
+\bottomrule
+\end{tabular}
+\caption{Macro-F1 for triage (386 and 390 test records) and repair time (2,778 events from February to May 2026,
+trained on earlier events). The machine prior predicts each machine's most common repair-time band.}
+\label{tab:triage}
+\end{table}
+
+Table~\ref{tab:triage} shows that the fault field alone carries roughly half of the information needed to name the
+cause or the component: macro-F1 falls from 0.79 to 0.41 for cause and from 0.85 to 0.38 for component.
+Symptoms such as ``vertical leakage'' have many possible causes (worn rollers, wrong temperature, loose taper
+locks), and the record only resolves them after the repair. \pending{Fine-tuned triage results on taxonomy v1. Under v0 the fine-tuned encoder confirmed the gap and was
+no better than TF-IDF: worse on fault-only cause, level on fault-only component.}
+Repair time is harder still: TF-IDF on the fault text beats a per-machine prior (0.326 against 0.221 macro-F1),
+while the fine-tuned encoder, trained without class weights, predicts the majority band for two of three seeds
+(0.219). Most of the variation in repair time is not in the symptom description.
+
+\subsection{Failure Forecasting}\label{sec:forecast}
+
+We build a machine-day panel for the 45 machines with at least 50 events. The target is whether a machine has a
+breakdown of a given mode group in the next 7 days. Features are counts of past events in 1-, 7- and 30-day
+windows, days since the last event, recent downtime, product line and day of week (\emph{no text}); plus counts of
+the 30 most frequent raw fault strings (\emph{raw strings}); or plus counts by normalised mode group
+(\emph{normalised}). We train logistic regression on February--December 2025 (12,600 machine-days) and test on
+January--May 2026 (5,490), with 95\% intervals from a bootstrap over machines (500 resamples).
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{3}{c}{Keyword-rule modes} & \multicolumn{3}{c}{TF-IDF modes} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Target & None & Raw & Norm. & None & Raw & Norm. \\
+\midrule
+Any breakdown & 0.867 & 0.610 & 0.851 & 0.867 & 0.610 & 0.858 \\
+Sealing & 0.786 & 0.782 & 0.801 & 0.834 & 0.813 & 0.831 \\
+Cutting & 0.734 & 0.727 & 0.733 & 0.730 & 0.728 & 0.704 \\
+Dosing and feed & 0.719 & 0.579 & 0.730 & 0.725 & 0.669 & 0.715 \\
+Sealing jaws & 0.751 & 0.718 & 0.778 & 0.759 & 0.601 & 0.769 \\
+\bottomrule
+\end{tabular}
+\caption{Next-7-day forecast, AUROC on January--May 2026, logistic regression. Text features: none (event counts
+only), the 30 most frequent raw fault strings, or normalised mode-group counts. Mode-group targets are defined by
+the same normaliser as the features, so each block has its own targets; the any-breakdown target is shared.}
+\label{tab:forecast}
+\end{table}
+
+We run the study twice: with modes from the keyword rules, and with modes from the TF-IDF normaliser trained on the
+labelled records and applied to all events (it agrees with the rules on 76\% of events). Table~\ref{tab:forecast}
+gives a sober answer.
+
+\emph{Normalised modes clearly beat raw strings.} With 95\% intervals over machines, the gain for any breakdown is
+0.20 to 0.28 AUROC (rules) and 0.20 to 0.29 (TF-IDF); for jaw faults 0.03 to 0.09 and 0.12 to 0.21; for dosing
+0.11 to 0.21 and 0.01 to 0.08. Raw strings fail because recording habits drift: a missing fault label, 18.7\% of
+2025 events, is 0.1\% of 2026 events, and ``HORIZONTAL CUTTING'' (5.3\% of 2025 events) gives way to
+``HORIZONTAL CUTTING FAULT''. A feature learned on 2025 spellings goes quiet in 2026; a normalised mode does not.
+
+\emph{Normalised modes add little over event counts.} With rule modes, the only reliable gain over no text is for jaw
+faults (+0.005 to +0.051); with TF-IDF modes, no target gains reliably (jaw faults $-0.008$ to $+0.030$), and for
+any breakdown counts alone do slightly better. Most of the short-term predictability lies in how often a machine
+has recently failed, not in what failed. Normalisation is therefore necessary for text to help at all, but on this
+panel it is not sufficient for large forecasting gains.
+
+%=====================================================================
+\section{Discussion}
+
+\paragraph{What a plant can deploy.}
+A character n-gram classifier trained on about 1,000 labelled records comes within a few points of the best
+fine-tuned encoder, trains in seconds and runs on a laptop CPU. For plants with no GPU and weak connectivity, that
+is the practical result: most of the value of normalisation is available without deep models.
+
+\paragraph{Where the models fail.}
+Errors concentrate on records whose fault field contradicts the cause or fix, on records that report several faults
+at once, and on rare classes. These are also the records the LLM flagged as unclear, which suggests that much of
+the residual error is ambiguity in the records rather than model weakness. \pending{Confirm with per-slice scores on
+human labels.}
+
+\paragraph{LLM pre-annotation.}
+An LLM labelled 1,482 records in one working session; two humans then labelled only the test set.
+\pending{If LLM--human agreement is close to human--human agreement, this design cuts annotation cost for other
+plants; if not, the gap shows where the LLM's labels go wrong.}
+
+%=====================================================================
+\section{Limitations and Ethics}
+
+The data come from one plant, so the taxonomy fits VFFS packaging lines and may need new classes elsewhere.
+Training labels come from an LLM; only test labels are human. Forecasting targets are defined by the same
+normaliser that produces the features, which favours normalised features for mode-specific targets; the
+any-breakdown target does not depend on the normaliser. Rows for shifts with no breakdown exist only until
+September 2025, so exposure is fully observed for half the period.
+
+The logs belong to the plant, \pending{which gave written permission for research use and publication}.
+Technician names are replaced by codes before any analysis, the key stays with the data owner, and we report no
+per-technician results, because ranking named workers from repair logs could harm them. The main misuse risk is
+surveillance of individual technicians, which the anonymisation and the no-ranking rule are designed to prevent.
+
+%=====================================================================
+\section{Conclusion}
+
+Free-text shift logs from an African factory can be turned into reliability data with modest tools: a
+taxonomy, a few hours of labelling with LLM help, and a classifier that runs on a laptop. Normalised failure modes
+recover the signal that raw strings lose to spelling drift, but on a 7-day horizon they add little to how often a
+machine has recently failed, and the symptom text alone says little about cause or repair time. Knowing these limits
+is itself useful to plants deciding what to digitise first. We hope the benchmark helps others test NLP on
+the noisy, low-resource records that most of the world's factories actually keep.
+
+\bibliographystyle{named}
+\bibliography{refs}
+
+\end{document}

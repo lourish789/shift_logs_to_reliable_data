@@ -1,0 +1,23 @@
+code,description,regex
+VERT_SEAL_LEAK,Vertical (longitudinal) seal leakage,VER?TI?CAL.*LEAK|LEAK.*VERT|LONGITUDINAL
+HORIZ_SEAL_LEAK,Horizontal (cross) seal leakage,HORI?Z?O?N?TAL.*LEAK|LEAK.*HORI|CROSS SEAL
+SEAL_LEAK_UNSPEC,"Seal leakage, side not stated",LEAK|SEAL(ING)? FAULT|POOR SEAL
+SEAL_TEMPERATURE,Sealing temperature / heater fault,TEMP|HEATER|THERMOCOUPLE
+HORIZ_CUT_PERF,Horizontal cutting / perforation fault,HORI?Z?O?N?TAL.*(CUT|KNI|PERF)|(CUT|KNI|PERF).*HORI
+VERT_CUT_PERF,Vertical cutting / perforation fault,VER?TI?CAL.*(CUT|PERF)|(CUT|PERF).*VERT
+SLITTING,Slitting unit / blade fault,SLIT
+CUT_UNSPEC,"Cutting / knife fault, direction not stated",CUT|KNI[FV]E|BLADE|PERFORAT
+JAW_JAMMING,Sealing-jaw jamming,JAM
+JAW_MISALIGN,Sealing-jaw misalignment / jaw mechanism fault,JAW
+DOSING_WEIGHT,Dosing / fill-weight fault,DOS|DOZ|WEIGHT|FILL
+AUGER,Auger fault,AUGER|AIGER
+SILO_FEED,"Silo, hopper or product-feed fault / blockage",SILO|HOPPER|FEED|BLOCKAGE|VIBRAT|STIRR
+FILM_TRACKING,"Film tracking: overlap, eye-mark, registration, reel",OVER?E?LAP|EYE|REGISTR|REEL|FILM|WRINKL|SPLIC
+PRINT_CODING,Printer / date-coding fault,PRINT|COD(E|ING)|INK
+BELT_DRIVE,Belt / transmission fault,BELT|PULLEY|CHAIN|GEAR|BEARING
+CONTROL_ELEC,"Control, electrical, servo, sensor or HMI fault",ALARM|HMI|PLC|SERVO|ELECTR|SENSOR|PHOTO ?CELL|DRIVE|MOTOR|RELAY|INVERTER|CABLE|POWER
+PNEU_GAS,Pneumatic / air / nitrogen fault,PNEUMA|AIR|NITROGEN|VACUUM|CYLINDER|SOLENOID|COMPRESS
+CONTAM_CLEAN,"Contamination, staining, cleaning, scraper",CONTAM|STAIN|CLEAN|SCRAP+ER|DUST
+UPSTREAM_ACCUM,Upstream accumulation / factory stoppage,ACCUMUL|SHORTDOWN|SHUTDOWN|NO PRODUCT|POWDER SHORTAGE
+TEABAG_HANDLING,Tea-bag handling (stuck / lost bags),TEA ?BAG|TAG|THREAD|STAPLE
+AUXILIARY,"Auxiliary equipment: extractor, conveyor, blender",EXTRACT|CONVEY|BLENDER|LIFT|SIEVE|CASE|CARTON
