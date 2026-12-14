@@ -1,11 +1,11 @@
 % Deep Learning Indaba submission, IJCAI template, double-blind.
-% Compile with the IJCAI author kit: put ijcai26.sty (or the year the call names) and named.bst next to this file.
+% IJCAI author kit files (ijcai27.sty, named.bst) sit next to this file; the 2026 kit is no longer online.
 % Red [..] marks = numbers or facts still to come (human labels, Colab runs, permission). Search for \pending.
 \typeout{IJCAI--Indaba submission}
 \documentclass{article}
 \pdfpagewidth=8.5in
 \pdfpageheight=11in
-\usepackage{ijcai26}
+\usepackage{ijcai27}
 \usepackage{times}
 \usepackage{soul}
 \usepackage{url}
@@ -16,6 +16,8 @@
 \usepackage{amsmath}
 \usepackage{booktabs}
 \usepackage{xcolor}
+\usepackage[switch]{lineno}
+\linenumbers   % the kit asks for line numbers in submissions; remove for camera-ready
 \urlstyle{same}
 
 \newcommand{\pending}[1]{\textcolor{red}{[#1]}}
@@ -90,9 +92,9 @@ We study that question on a full plant archive. Our contributions:
 \section{Related Work}
 
 \paragraph{Maintenance text.}
-\citet{brundage2021tlp} frame TLP as the adaptation of NLP to the short, jargon-heavy texts of maintenance work.
+\citeauthor{brundage2021tlp}~\shortcite{brundage2021tlp} frame TLP as the adaptation of NLP to the short, jargon-heavy texts of maintenance work.
 MaintNet collects maintenance logbooks from aviation, automotive and facility domains \cite{akhbardeh2020maintnet}.
-\citet{stewart2023llmfmc} classify 626 mining work-order observations into 22 ISO 14224 failure-mode codes and find a
+\citeauthor{stewart2023llmfmc}~\shortcite{stewart2023llmfmc} classify 626 mining work-order observations into 22 ISO 14224 failure-mode codes and find a
 fine-tuned GPT-3.5 (F1 0.80) well ahead of a standard text classifier (0.60).
 MaintNorm \cite{bikaun2024maintnorm} provides 12,000 mining work orders for lexical normalisation and masking,
 and MaintIE \cite{bikaun2024maintie} provides entity and relation annotations, built by labelling with a model

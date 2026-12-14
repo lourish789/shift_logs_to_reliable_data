@@ -18,3 +18,14 @@ labeling/review_*.csv
 __pycache__/
 .ipynb_checkpoints/
 *.pkl
+# LaTeX build output and per-machine editor settings
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.synctex.gz
+paper/*.fdb_latexmk
+paper/*.fls
+paper/main.pdf
+.vscode/
