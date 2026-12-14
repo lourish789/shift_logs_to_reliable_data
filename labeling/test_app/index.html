@@ -86,8 +86,8 @@ dl{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 14px;
     <p class="note">Read all three lines. If the fault label and the written cause disagree, label what the cause and fix show actually happened.</p>
   </section>
   <section class="form" aria-label="Labels">
-    <div class="q"><h2>1. Failure mode <small>what went wrong on the machine</small></h2><div id="modes"></div></div>
-    <div class="q"><h2>2. Cause <small>why it went wrong · keys 1 to 9 for the first nine</small></h2><div class="chips" id="causes"></div></div>
+    <div class="q"><h2>1. Failure mode <small>what went wrong on the machine</small></h2><div id="modes"></div><p class="note" id="modeHelp"></p></div>
+    <div class="q"><h2>2. Cause <small>why it went wrong · keys 1 to 9 for the first nine</small></h2><div class="chips" id="causes"></div><p class="note" id="causeHelp"></p></div>
     <div class="q"><h2>3. Repair actions <small>pick all that apply</small></h2><div class="chips" id="acts"></div></div>
     <div class="row2">
       <div class="q"><h2><label for="comp">4. Main component <small>the part that failed or was worked on · Not stated if none</small></label></h2><select id="comp"></select></div>
@@ -110,6 +110,9 @@ dl{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 14px;
     <div id="ownerBox" hidden>
       <button class="btn" id="copyCsv">Copy all labels as CSV</button> <span class="note" id="copyMsg"></span>
     </div>
+    <h2 style="margin-top:22px">Your labels to re-check</h2>
+    <p class="note">Labels where you picked Other failure, Cannot tell or Other cause. The option names were made clearer on 14 Dec: open each one and keep it or change it.</p>
+    <ul class="recent" id="recheck"><li class="note">None.</li></ul>
     <h2 style="margin-top:22px">Your recent labels</h2>
     <ul class="recent" id="recent"><li class="note">None yet.</li></ul>
   </div>
@@ -121,6 +124,8 @@ dl{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 14px;
     <details><summary>Repair actions</summary><dl id="gActs"></dl></details>
     <details><summary>Rules of thumb</summary>
       <ul class="note" style="font-size:14px">
+        <li>Low, high, unbalanced or fluctuating pressure or temperature is a cause: Pressure, temperature or setting off, not Other cause.</li>
+        <li>Eye shift, overlapping and reel faults: Film tracking. TEMPERATURE FAULT: Temperature fault / heater. Emergency fault, alarm or cable: Electrical.</li>
         <li>Label only what the record says. Many records are short or have empty fields: that is the data, not a mistake. Do not guess beyond the text.</li>
         <li>Empty fix: None stated is ticked for you. Empty cause: Not stated is picked for you. Change them if the other fields say more.</li>
         <li>Cause names only a part ("crusher", "900l belt", "faulty vibrator"): Faulty part, reason not given. If the fix shows the reason (sharpened, tightened, aligned), pick that reason instead.</li>
@@ -141,7 +146,7 @@ const MODES = [
  ["Sealing","VERT_SEAL_LEAK","Vertical seal leak","Leak along the vertical (back, longitudinal) seal."],
  ["Sealing","HORIZ_SEAL_LEAK","Horizontal seal leak","Leak at the top or bottom cross seal."],
  ["Sealing","SEAL_LEAK_UNSPEC","Leak, side unknown","A leak or poor seal where the side is not stated."],
- ["Sealing","SEAL_TEMPERATURE","Seal temperature / heater","Temperature out of range, heater or thermocouple fault, when no leak is described."],
+ ["Sealing","SEAL_TEMPERATURE","Temperature fault / heater","TEMPERATURE FAULT, temperature out of range, heater or thermocouple fault, when no leak is described."],
  ["Jaws","JAW_MISALIGN","Jaw misalignment / mechanism","Jaw out of line, jaw belt, cam, guide block, jaw skipping."],
  ["Jaws","JAW_JAMMING","Jaw jamming","Jaw blocked, stuck or jammed, including product trapped in the jaw."],
  ["Cutting","HORIZ_CUT_PERF","Horizontal cut / perforation","Pack not cut or perforated across, horizontal knife."],
@@ -151,31 +156,31 @@ const MODES = [
  ["Dosing and feed","DOSING_WEIGHT","Dosing / fill weight","Wrong or irregular fill, low or over weight, dosing unit."],
  ["Dosing and feed","AUGER","Auger","Auger screw, auger jamming, auger drive."],
  ["Dosing and feed","SILO_FEED","Silo / hopper / feed","Silo, hopper, vibrator, stirrer, product feed, blockage."],
- ["Film and print","FILM_TRACKING","Film tracking / reel","Overlapping, eye-mark shift, registration, reel, film wrinkles."],
+ ["Film and print","FILM_TRACKING","Film tracking, eye shift, overlap, reel","Overlapping, eye-mark shift, registration, reel faults, film wrinkles."],
  ["Film and print","PRINT_CODING","Printer / coding","Date coder, printer, ink, laser coding."],
  ["Drives and controls","BELT_DRIVE","Belt / bearing / drive","Belt, pulley, bearing or gear failure as the main fault."],
- ["Drives and controls","CONTROL_ELEC","Electrical / control","Main alarm, HMI, PLC, servo, sensor, photocell, cable, power."],
+ ["Drives and controls","CONTROL_ELEC","Electrical, alarm, cable, sensor","Emergency or main alarm, HMI, PLC, servo, sensor, photocell, communication cable, power."],
  ["Drives and controls","PNEU_GAS","Pneumatic / air / gas","Air pressure, cylinder, valve, vacuum, nitrogen."],
  ["Other","CONTAM_CLEAN","Contamination / cleaning","Contamination, staining, cleaning, scraper."],
  ["Other","UPSTREAM_ACCUM","Upstream stop / no product","Accumulation, factory stoppage, no powder or material."],
  ["Other","TEABAG_HANDLING","Tea-bag handling","Stuck or lost tea bags, tag or thread units."],
  ["Other","AUXILIARY","Auxiliary equipment","Extractor, conveyor, blender, case packer."],
  ["Other","CHANGEOVER_PLANNED","Changeover / planned work","Product conversion, new SKU, planned maintenance. Not a failure."],
- ["Other","OTHER","Other failure","A real failure that fits none of the above."],
+ ["Other","OTHER","Other failure (rare)","Only when no option above fits. Check the group names first."],
  ["Other","UNCLEAR","Cannot tell","The text does not say what failed."]];
 const CAUSES = [
- ["WEAR_DAMAGE","Worn or damaged part","Worn, broken, cut, burnt, blunt, stiff or missing part."],
+ ["WEAR_DAMAGE","Worn, damaged or stiff part","Worn, broken, cut, burnt, blunt, stiff, seized or missing part (e.g. stiff bearing, damaged key)."],
  ["LOOSENING","Loose part","Work-loose bolt, taper lock, key, fastener."],
  ["MISALIGNMENT","Misalignment","Jaw, knife, film or part out of alignment."],
- ["SETTINGS","Wrong settings","Pressure, temperature, speed, timing or parameters off."],
+ ["SETTINGS","Pressure, temperature or setting off","Low, high, unbalanced or fluctuating pressure or temperature; speed, timing or parameters off."],
  ["MATERIAL","Material or product","Bad reel or film, powder quality, product supply."],
- ["ELECTRICAL","Electrical or control","Sensor, cable, drive, PLC, power."],
+ ["ELECTRICAL","Electrical or control","Sensor, cable, communication cable, drive, PLC, power."],
  ["BLOCKAGE","Blockage or contamination","Product build-up, jam, obstruction, dirt."],
- ["PROCESS_HUMAN","Process or operator","Start-up, changeover, operator error, procedure."],
+ ["PROCESS_HUMAN","Start-up, changeover or operator","Start-up, changeover, operator error, procedure."],
  ["NOT_STATED","Not stated","No cause given, or it only repeats the fault (\"EXTRACTOR FAULT\" / \"extractor fault\")."],
  ["PART_FAULT","Faulty part, reason not given","The cause names a part beyond the fault but not why it failed: \"900l belt\", \"crusher\", \"poor vibration\"."],
  ["UNKNOWN_REFERRED","Unknown or referred","\"Unknown yet\", \"pending\", \"see electrical report\"."],
- ["OTHER_CAUSE","Other cause","A real cause that fits none of the above. Say what it is in the note."]];
+ ["OTHER_CAUSE","Other cause (rare)","Only when none of the causes above fits. Say what it is in the note."]];
 const ACTS = [
  ["ADJUST","Adjust","Change a setting: pressure, temperature, parameter."],
  ["ALIGN","Align","Re-align or centre a part."],
@@ -221,6 +226,7 @@ function buildForm(){
   $("back").addEventListener("click", goBack);
   $("copyCsv").addEventListener("click", copyCsv);
   $("recent").addEventListener("click", e => { const b = e.target.closest("[data-item]"); if (b) show(byId[b.dataset.item]); });
+  $("recheck").addEventListener("click", e => { const b = e.target.closest("[data-item]"); if (b && byId[b.dataset.item]) show(byId[b.dataset.item]); });
   document.addEventListener("keydown", e => {
     if (e.target.matches("textarea,input,select")) return;
     if (e.key === "Enter" && !e.target.matches(".btn,summary")) { e.preventDefault(); save(); }
@@ -235,6 +241,9 @@ function paint(){
   document.querySelectorAll("[data-act]").forEach(b => b.setAttribute("aria-pressed", sel.actions.includes(b.dataset.act)));
   $("comp").value = sel.comp; $("note").value = sel.note; $("unclear").checked = sel.unclear;
   $("save").disabled = !cur || !canWrite;
+  const m = MODES.find(x => x[1] === sel.mode), c = CAUSES.find(x => x[0] === sel.cause);
+  $("modeHelp").textContent = m ? m[2] + ": " + m[3] : "Pick the closest group; Other failure only when nothing fits.";
+  $("causeHelp").textContent = c ? c[1] + ": " + c[2] : "Pressure or temperature problems are Pressure, temperature or setting off.";
 }
 function setText(id, v){ const p = $(id); p.textContent = v || "Not recorded"; p.className = v ? "" : "none"; }
 function show(it){
@@ -307,7 +316,12 @@ async function refresh(){
   for (const it of items){ const L = uids.map(u => all[u][it.id]).filter(Boolean); if (L.length < 2) continue; pairs++; if (L[0].mode === L[1].mode) agreeM++; if (L[0].cause === L[1].cause) agreeC++; }
   $("agree").textContent = pairs ? `Double-labelled so far: ${pairs} records. Same failure mode on ${Math.round(agreeM / pairs * 100)}%, same cause on ${Math.round(agreeC / pairs * 100)}%.` : "Agreement appears once records have two labels.";
   const mineL = me && all[me] ? Object.values(all[me]).sort((a, b) => b.at - a.at).slice(0, 8) : [];
+  recheckList();
   $("recent").innerHTML = mineL.length ? mineL.map(l => `<li><button type="button" data-item="${esc(l.item)}">${esc(l.item)}</button> · ${esc((MODES.find(m => m[1] === l.mode) || [, , l.mode])[2])}</li>`).join("") : '<li class="note">None yet.</li>';
+}
+function recheckList(){
+  const R = me && all[me] ? Object.values(all[me]).filter(l => ["OTHER", "UNCLEAR"].includes(l.mode) || l.cause === "OTHER_CAUSE").sort((a, b) => a.at - b.at) : [];
+  $("recheck").innerHTML = R.length ? R.map(l => `<li><button type="button" data-item="${esc(l.item)}">${esc(l.item)}</button> · ${esc((MODES.find(m => m[1] === l.mode) || [, , l.mode])[2])} · ${esc((CAUSES.find(c => c[0] === l.cause) || [, l.cause])[1])}</li>`).join("") : '<li class="note">None.</li>';
 }
 async function copyCsv(){
   const head = ["item","labeller","mode","cause","actions","component","unclear","note","ms","at"];
