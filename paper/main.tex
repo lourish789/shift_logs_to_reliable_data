@@ -334,10 +334,14 @@ XLM-R-base gain 0.03--0.22 accuracy over the rules, because the cause and fix st
 beats TF-IDF by 0.033 macro-F1 (95\% CI $-0.008$ to $0.086$) and BGE-small by 0.024 ($-0.022$ to $0.074$).
 Accuracy rises more clearly (0.916 against 0.863). The gains sit on frequent classes such as film tracking
 (+0.19 F1) and horizontal seal leak (+0.15), while planned changeover, with three test records, drops to zero.
+On the 22 failure modes with at least five test records, where one record cannot swing a class's F1, the gap
+widens to 0.064 (CI 0.033 to 0.102): the encoder's lead on common modes is real, and
+the two rarest modes, planned changeover and \emph{other} (three and four records), pull its full macro-F1 down.
 For cause the picture reverses: fine-tuning raises accuracy (0.860 against 0.804) but not macro-F1 (0.681 against
 0.699, CI $-0.089$ to $0.072$). The best cause model, with DAPT, gains on mid-frequency causes such as blockage
 (+0.17 F1) and misalignment (+0.14) and loses on the three rarest, \emph{unknown or referred}, \emph{faulty part}
-and \emph{start-up or operator} (4--8 test records each).
+and \emph{start-up or operator} (4--8 test records each). On the ten causes with at least five test records it
+leads TF-IDF by 0.046, still within noise (CI $-0.017$ to $0.107$).
 TF-IDF reaches $0.855 \pm 0.035$ macro-F1 for failure mode in 5-fold cross-validation and 0.900 micro-F1 for
 repair actions.
 
@@ -387,7 +391,8 @@ $0.037$) and, for cause, predicts only the commonest causes in two of three seed
 matches TF-IDF on cause (0.811 against 0.790, CI $-0.042$ to $0.079$) but falls well behind on component (0.665
 against 0.848, CI $-0.222$ to $-0.087$), although its accuracy is close (0.839 against 0.872). Nine of the 27
 components have seven or fewer test records, and the encoder, trained on under 900 records without class weights,
-misses most of them; TF-IDF's balanced class weights probably keep them alive.
+misses most of them; TF-IDF's balanced class weights probably keep them alive. On the 19 components with at least
+five test records the gap narrows to $-0.064$ (CI $-0.104$ to $-0.026$).
 Repair time is harder still: TF-IDF on the fault text beats a per-machine prior (0.322 against 0.215 macro-F1).
 \pending{Fine-tuned repair time on the repaired data. Before the repair, the encoder, trained without class weights,
 predicted the majority band for two of three seeds (0.219).} Most of the variation in repair time is not in the symptom description.
@@ -503,7 +508,7 @@ three seeds. \pending{Against LLM labels; to be repeated on human labels.}}
 
 \paragraph{What a plant can deploy.}
 A character n-gram classifier trained on about 1,000 labelled records comes within a few points of the best
-fine-tuned encoder, trains in seconds and runs on a laptop CPU, and a few hundred labelled records already give most
+fine-tuned encoder (0.03 macro-F1 on failure mode, 0.06 on the modes with at least five test records), trains in seconds and runs on a laptop CPU, and a few hundred labelled records already give most
 of its accuracy (Section~\ref{sec:robust}). For plants with no GPU and weak connectivity, that is the practical result:
 most of the value of normalisation is available without deep models. For cause and component the n-gram
 classifier is level with or better than the fine-tuned encoder on macro-F1. The fine-tuned encoder earns its cost on the
@@ -523,6 +528,10 @@ plants; if not, the gap shows where the LLM's labels go wrong.}
 \section{Limitations and Ethics}
 
 The data come from one plant, so the taxonomy fits VFFS packaging lines and may need new classes elsewhere.
+The test set is small: with about 420 scored records, paired 95\% intervals on macro-F1 differences span roughly
+$\pm 0.05$, so smaller differences between systems are not resolved, and the F1 of a class with three or four test
+records moves by 0.3 to 0.5 when a single record changes; we therefore also report scores on the classes with at least
+five test records.
 Training labels come from an LLM; only test labels are human. The 109 labelled records whose fault field our first
 export lost stay in the benchmark without it, so the no-fault slice measures reading the cause and fix, not how
 often technicians omit the fault. Forecasting targets are defined by the same

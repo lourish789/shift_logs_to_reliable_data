@@ -13,6 +13,8 @@ Paired bootstrap over test items (default 2000 resamples) for macro-F1 differenc
   compare_pairs.csv     variant vs plain fine-tuning of the same model (silver, dapt, fault_only),
                         and afro-xlmr-base vs xlm-roberta-base
   compare_perclass.csv  per-class F1, best config vs TF-IDF
+macro_f1_ge5: macro-F1 over the classes with at least 5 test records (rare classes swing on one record);
+for fine-tuned configs also its difference from TF-IDF on the same input, with a bootstrap interval.
 
   python pipeline/07_compare.py [--no-bge] [--pred a.csv b.csv ...]
 Default --pred: results/afroxlmr_predictions.csv plus every results/finetune_predictions_*.csv.
@@ -90,8 +92,10 @@ for task in tasks:
     y = te[label].astype(str).values; ytr = tr[label].astype(str)
     labels = sorted(set(ytr) | set(y))
     f1 = lambda yy, pp: f1_score(yy, pp, labels=labels, average="macro", zero_division=0)
+    vc = pd.Series(y).value_counts(); labels5 = [l for l in labels if vc.get(l, 0) >= 5]
+    f15 = lambda yy, pp: f1_score(yy, pp, labels=labels5, average="macro", zero_division=0)
     n = len(y); idx = [rng.integers(0, n, n) for _ in range(a.boot)]
-    boot = lambda plist: np.array([np.mean([f1(y[i], p[i]) for p in plist]) for i in idx])
+    boot = lambda plist, f=f1: np.array([np.mean([f(y[i], p[i]) for p in plist]) for i in idx])
 
     # ---- fine-tuned configs (one prediction array per seed) ----
     cols = [c for c in P.columns if c.split("|")[1] == task]
@@ -119,7 +123,8 @@ for task in tasks:
     base_boot = {}
     for bn, (inp, bp) in base.items():
         base_boot[bn] = boot([bp])
-        rows.append(dict(task=task, system=bn, input=inp or "-", macro_f1=f1(y, bp), acc=np.mean(y == bp), n=n))
+        rows.append(dict(task=task, system=bn, input=inp or "-", macro_f1=f1(y, bp), acc=np.mean(y == bp), n=n,
+                         macro_f1_ge5=f15(y, bp), n_classes_ge5=len(labels5)))
 
     # ---- configs vs baselines on the same input ----
     cfg_boot = {}
@@ -128,7 +133,12 @@ for task in tasks:
         cfg_boot[cfg] = boot(plist)
         r = dict(task=task, system=cfg, input=inp, macro_f1=np.mean([f1(y, p) for p in plist]),
                  macro_f1_sd=np.std([f1(y, p) for p in plist], ddof=1) if len(plist) > 1 else np.nan,
-                 acc=np.mean([np.mean(y == p) for p in plist]), n=n, seeds=len(plist))
+                 acc=np.mean([np.mean(y == p) for p in plist]), n=n, seeds=len(plist),
+                 macro_f1_ge5=np.mean([f15(y, p) for p in plist]), n_classes_ge5=len(labels5))
+        tb = base[f"tfidf_lr[{inp}]"][1]
+        d5 = boot(plist, f15) - boot([tb], f15)
+        r["diff_ge5_vs_tfidf_lr"] = r["macro_f1_ge5"] - f15(y, tb)
+        r["ci_lo_ge5_tfidf_lr"], r["ci_hi_ge5_tfidf_lr"] = np.percentile(d5, [2.5, 97.5])
         for bn, (binp, _) in base.items():
             if bn == "majority" or (binp is not None and binp != inp): continue
             d = cfg_boot[cfg] - base_boot[bn]
