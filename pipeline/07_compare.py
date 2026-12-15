@@ -3,6 +3,7 @@
 Tasks and splits match notebooks/finetune_colab.ipynb (via data/colab_bundle.csv):
   mode, cause            full text
   cause_known, component full text or fault field only (variant fault_only)
+Variant suffix +cw = trained with balanced class weights; paired against the same variant without.
   downtime               fault field only, repair-time bucket, time split
 Baselines are refit here: majority, TF-IDF + LR on the same input, bge-small + LR (mode and cause),
 and for downtime a no-text prior (most common bucket per machine, from data/downtime_meta.csv).
@@ -54,7 +55,7 @@ def task_data(task):  # same definitions as the notebook
     return df[df[split] == "train"], df[df[split] == "test"], label
 
 def input_of(task, variant):
-    return "text_fault" if variant == "fault_only" or task == "downtime" else "text"
+    return "text_fault" if variant.removesuffix("+cw") == "fault_only" or task == "downtime" else "text"
 
 files = a.pred or sorted(glob.glob("results/afroxlmr_predictions.csv") + glob.glob("results/finetune_predictions_*.csv"))
 print("predictions from:", files)
@@ -143,7 +144,9 @@ for task in tasks:
     for cfg in preds:
         mdl, _, var = cfg.split("|")
         ft = f"{mdl}|{task}|ft"
-        if var != "ft" and ft in preds:
+        if var.endswith("+cw") and f"{mdl}|{task}|{var[:-3]}" in preds:   # class weights vs the same run without
+            add_pair(f"{mdl}|{task}|{var[:-3]}", cfg, f"class weights ({var} vs {var[:-3]})")
+        elif var != "ft" and ft in preds:
             add_pair(ft, cfg, f"{var} vs ft")
         if mdl == "afro-xlmr-base" and f"xlm-roberta-base|{task}|{var}" in preds:
             add_pair(f"xlm-roberta-base|{task}|{var}", cfg, "African adaptation (afro-xlmr-base vs xlm-roberta-base)")
