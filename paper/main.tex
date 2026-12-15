@@ -41,7 +41,7 @@ Nigerian English with 951 spellings of the fault label alone. We define an ISO 1
 model as a pre-annotator and two human annotators for the test set
 (Cohen's $\kappa$ = \pending{x.xx}; LLM--human agreement \pending{x.xx}).
 On failure-mode normalisation, a fine-tuned AfroXLMR-small reaches \pending{0.852} macro-F1, but a
-character n-gram classifier that runs on a laptop CPU is within \pending{0.033}, and on cause and component it
+character n-gram classifier that runs on a laptop CPU is within \pending{0.033} (\pending{0.064} on the failure modes with at least five test records), and on cause and component it
 matches or beats the encoder. AfroXLMR beats its parent
 XLM-R by 0.10 macro-F1, a gap that brief pre-training on the plant's keyword-rule labels closes.
 The fault field alone, which is all a technician has when a machine stops, predicts the component and cause
