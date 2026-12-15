@@ -99,7 +99,7 @@ dl{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 14px;
     <div class="q"><h2>3. Repair actions <small>pick all that apply</small></h2><div class="chips" id="acts"></div></div>
     <div class="row2">
       <div class="q"><h2><label for="comp">4. Main component <small>the part that failed or was worked on · Not stated if none</small></label></h2><select id="comp"></select></div>
-      <div class="q"><h2><label for="note">Note <small>optional</small></label></h2><textarea id="note" rows="1" maxlength="500" placeholder="Anything odd about this record"></textarea></div>
+      <div class="q"><h2><label for="note">Note <small>required for Other failure or Other cause, otherwise optional</small></label></h2><textarea id="note" rows="1" maxlength="500" placeholder="Anything odd about this record"></textarea></div>
     </div>
     <label class="chk"><input type="checkbox" id="unclear"> Hard or ambiguous record</label>
     <div class="actions">
@@ -119,7 +119,7 @@ dl{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 14px;
       <button class="btn" id="copyCsv">Copy all labels as CSV</button> <span class="note" id="copyMsg"></span>
     </div>
     <h2 style="margin-top:22px">Your labels to re-check</h2>
-    <p class="note">Labels where you picked Other failure, Cannot tell or Other cause. The option names were made clearer on 14 Dec: open each one and keep it or change it.</p>
+    <p class="note">Labels where you picked Other failure, Cannot tell or Other cause. The option names were made clearer on 14 Dec, and from 15 Dec Other failure and Other cause need a note: open each one, check the listed options, and keep it (with a note) or change it.</p>
     <ul class="recent" id="recheck"><li class="note">None.</li></ul>
     <h2 style="margin-top:22px">Your recent labels</h2>
     <ul class="recent" id="recent"><li class="note">None yet.</li></ul>
@@ -174,7 +174,7 @@ const MODES = [
  ["Other","TEABAG_HANDLING","Tea-bag handling","Stuck or lost tea bags, tag or thread units."],
  ["Other","AUXILIARY","Auxiliary equipment","Extractor, conveyor, blender, case packer."],
  ["Other","CHANGEOVER_PLANNED","Changeover / planned work","Product conversion, new SKU, planned maintenance. Not a failure."],
- ["Other","OTHER","Other failure (rare)","Only when no option above fits. Check the group names first."],
+ ["Other","OTHER","Other failure (rare)","Only when no option above fits. Check the group names first. Say what failed in the note."],
  ["Other","UNCLEAR","Cannot tell","The text does not say what failed."]];
 const CAUSES = [
  ["WEAR_DAMAGE","Worn, damaged or stiff part","Worn, broken, cut, burnt, blunt, stiff, seized or missing part (e.g. stiff bearing, damaged key)."],
@@ -304,6 +304,8 @@ let saving = false;
 async function save(){
   if (!cur || saving) return;
   if (!sel.mode || !sel.cause || !sel.comp){ msg("Pick a failure mode, a cause and a component first."); return; }
+  if ((sel.mode === "OTHER" || sel.cause === "OTHER_CAUSE") && sel.note.trim().length < 3){
+    msg("Other failure and Other cause need a note: say what it is. Check the listed options first."); $("note").focus(); return; }
   if (!db || !me){ msg("Not connected: sign in to claude.ai to save labels."); return; }
   const doc = {item:cur.id, mode:sel.mode, cause:sel.cause, actions:sel.actions.length ? sel.actions : ["NONE_STATED"], comp:sel.comp, unclear:sel.unclear, note:sel.note.slice(0, 500), ms:Math.min(Date.now() - curStart, 600000), at:Date.now()};
   saving = true; $("save").disabled = true;
