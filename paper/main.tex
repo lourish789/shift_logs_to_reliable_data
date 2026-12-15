@@ -80,8 +80,8 @@ We study that question on a full plant archive. Our contributions:
         127 machines, February 2025 to May 2026), and a reproducible pipeline that recovers it from
         inconsistent monthly workbooks (Section~\ref{sec:data}).
   \item \textbf{Annotation.} An ISO 14224-aligned taxonomy and 1,482 labelled records. A large language model
-        (LLM) pre-annotates all records; two humans label the test set blind, so we report both human--human
-        and LLM--human agreement (Section~\ref{sec:annotation}).
+        (LLM) pre-annotates all records; one human labels the test set blind and a second a random 150 of it, so we
+        report both human--human and LLM--human agreement (Section~\ref{sec:annotation}).
   \item \textbf{Benchmark.} Rules, fuzzy matching, TF-IDF, frozen sentence encoders and fine-tuned
         multilingual encoders on four normalisation tasks, plus two practical tasks: diagnosing from the fault
         field alone, and predicting repair time (Sections~\ref{sec:tasks}--\ref{sec:results}).
@@ -219,13 +219,13 @@ did not change. In the tool, an empty fix field pre-selects \emph{none stated} a
 \emph{not stated}; this is a fixed rule, not a model suggestion, so labellers never see a model's label.
 
 \paragraph{Human labels.}
-Two annotators, \pending{a mechanical engineer who collected the logs and a second engineer}, each label the test
-records in a web tool that shows only the record text, never the LLM or rule labels; disagreements are
-adjudicated by the domain expert. One test set serves every task (Section~\ref{sec:tasks}). The sample holds distinct
+The first annotator, \pending{a mechanical engineer who collected the logs}, labels every test record in a web tool
+that shows only the record text, never the LLM or rule labels. A second, \pending{another engineer}, labels a random
+150 of them in the same tool, on which we measure agreement; disagreements are adjudicated by the domain expert. One test set serves every task (Section~\ref{sec:tasks}). The sample holds distinct
 texts, but some differ only by spelling or spacing: 26 test records repeat a training record (at least 95\% character
 similarity overall and 90\% on the fault field) and are left out of scoring, since a near-copy of a training record
-measures memory rather than normalisation; 2 repeat another test record and take its human label. The annotators
-therefore label 417 records, and scores on human labels use 419. We report Cohen's $\kappa$
+measures memory rather than normalisation; 2 repeat another test record and take its human label. The first annotator
+therefore labels 417 records, and scores on human labels use 419. We report Cohen's $\kappa$
 \cite{cohen1960kappa} between the two humans and between the LLM and the human labels
 (Table~\ref{tab:agreement}). LLM labels serve as training data only, so no model is scored against the labeller
 that trained it.
@@ -236,7 +236,7 @@ that trained it.
 \toprule
  & Failure mode $\kappa$ & Cause $\kappa$ \\
 \midrule
-Human vs human (n=417) & \pending{x.xx} & \pending{x.xx} \\
+Human vs human (n=150) & \pending{x.xx} & \pending{x.xx} \\
 LLM vs human (n=419) & \pending{x.xx} & \pending{x.xx} \\
 Keyword rules vs human (n=419) & \pending{x.xx} & -- \\
 \bottomrule

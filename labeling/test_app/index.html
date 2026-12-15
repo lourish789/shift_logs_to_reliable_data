@@ -26,6 +26,7 @@ h1{font-size:clamp(24px,3vw,32px);line-height:1.05;letter-spacing:-.02em;margin:
 .meter{flex:1 1 260px;display:grid;gap:4px;font-size:14px;color:var(--soft)}
 .bar{height:8px;background:var(--plane);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .4s}
 .who{font-size:14px;color:var(--soft)}
+.role{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft)}.role select{width:auto;min-height:36px;padding:4px 8px;font-size:14px;color:var(--ink)}
 main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;padding:20px max(4vw,16px);max-width:1320px}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--plane);border-radius:10px;padding:20px 22px;align-self:start;position:sticky;top:12px}
@@ -76,6 +77,13 @@ dl{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 14px;
   <h1>Test set labelling</h1>
   <div class="meter"><div id="meterText">Loading records…</div><div class="bar"><i id="meterBar"></i></div></div>
   <div class="who" id="who"></div>
+  <label class="role">Your role
+    <select id="role">
+      <option value="">Choose…</option>
+      <option value="first">First annotator: label every record</option>
+      <option value="second">Second annotator: only the 150 double-labelled records</option>
+    </select>
+  </label>
 </header>
 <main>
   <section class="card" aria-label="Record to label">
@@ -118,7 +126,7 @@ dl{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 14px;
   </div>
   <div>
     <h2>Guidelines</h2>
-    <p class="note">These are the held-out test records for the benchmark. Label them on your own: do not look at model output or ask another labeller about a record. Records tagged double-labelled get a second label from someone else, so we can measure agreement. Your labels are saved under your account; the project team sees who labelled what. Records are anonymised plant logs: no names, dates or company.</p>
+    <p class="note">These are the held-out test records for the benchmark. Label them on your own: do not look at model output or ask another labeller about a record. The first annotator labels every record; the second labels only the 150 records tagged double-labelled, so we can measure agreement. Pick your role at the top before you start. Your labels are saved under your account; the project team sees who labelled what. Records are anonymised plant logs: no names, dates or company.</p>
     <details open><summary>Failure modes</summary><dl id="gModes"></dl></details>
     <details><summary>Causes</summary><dl id="gCauses"></dl></details>
     <details><summary>Repair actions</summary><dl id="gActs"></dl></details>
@@ -198,6 +206,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 let items = [], byId = {}, order = [], me = null, db = null, user = null, canWrite = true;
 const all = {};            // uid -> {itemId: label}
 const subs = {};
+const roles = {};          // uid -> "first" / "second"
 let cur = null, curStart = 0, skipped = new Set(), hist = [], sel = blank(), names = {};
 function blank(){ return {mode:null, cause:null, actions:[], comp:"", unclear:false, note:""}; }
 
@@ -246,9 +255,9 @@ function paint(){
   $("causeHelp").textContent = c ? c[1] + ": " + c[2] : "Pressure or temperature problems are Pressure, temperature or setting off.";
 }
 function setText(id, v){ const p = $(id); p.textContent = v || "Not recorded"; p.className = v ? "" : "none"; }
-function show(it){
+function show(it, empty){
   cur = it || null; msg("");
-  if (!cur){ $("cardHead").innerHTML = ""; ["fFault","fCause","fFix"].forEach(i => setText(i, "")); $("fFault").parentElement.parentElement.querySelector(".note").textContent = "Every record has its labels. Thank you."; sel = blank(); paint(); return; }
+  if (!cur){ $("cardHead").innerHTML = ""; ["fFault","fCause","fFix"].forEach(i => setText(i, "")); $("fFault").parentElement.parentElement.querySelector(".note").textContent = empty || "Every record has its labels. Thank you."; sel = blank(); paint(); return; }
   const mine = me && all[me] && all[me][cur.id];
   sel = mine ? {mode:mine.mode, cause:mine.cause, actions:[...(mine.actions||[])], comp:mine.comp||"", unclear:!!mine.unclear, note:mine.note||""} : blank();
   // an empty field is filled by rule, never by a model: no fix written -> None stated; no cause written -> Not stated
@@ -271,12 +280,23 @@ function makeOrder(uid){
 }
 function count(id){ let n = 0; for (const u in all) if (all[u][id]) n++; return n; }
 function mineHas(id){ return !!(me && all[me] && all[me][id]); }
+// first annotator: every record; second annotator: only the double-labelled (agreement) records
+let role = "";
+function pool(){ return role === "second" ? order.filter(id => byId[id].ov) : order; }
 function nextId(){
-  for (const id of order) if (!mineHas(id) && !skipped.has(id) && count(id) < (byId[id].ov ? 2 : 1)) return id;
-  for (const id of order) if (!mineHas(id) && !skipped.has(id) && count(id) < 2) return id;
+  for (const id of pool()) if (!mineHas(id) && !skipped.has(id)) return id;
   return null;
 }
-function advance(){ const id = nextId(); show(id ? byId[id] : null); }
+function advance(){
+  if (!role){ show(null, "Choose your role at the top of the page to start: first annotator (every record) or second annotator (the 150 double-labelled records)."); return; }
+  const id = nextId();
+  show(id ? byId[id] : null, role === "second" ? "You have labelled all 150 double-labelled records. Thank you." : "You have labelled every record. Thank you.");
+}
+async function setRole(v){
+  role = v; $("role").value = v;
+  if (db && me && canWrite){ try { await db.doc(`labels/${me}`).set({n:all[me] ? Object.keys(all[me]).length : 0, at:Date.now(), role:v}); } catch (e) {} }
+  refresh(); advance();
+}
 function goBack(){ const id = hist.pop(); if (id) show(byId[id]); }
 
 // ---------- saving ----------
@@ -290,7 +310,7 @@ async function save(){
   try {
     await db.doc(`labels/${me}/items/${cur.id}`).set(doc);
     all[me] = {...(all[me] || {}), [cur.id]: doc};
-    await db.doc(`labels/${me}`).set({n:Object.keys(all[me]).length, at:Date.now()});
+    await db.doc(`labels/${me}`).set({n:Object.keys(all[me]).length, at:Date.now(), role});
     hist.push(cur.id); if (hist.length > 50) hist.shift();
     saving = false; refresh(); advance();
   } catch (e){
@@ -305,12 +325,15 @@ function median(a){ if (!a.length) return null; const s = [...a].sort((x, y) => 
 async function refresh(){
   const labelled = items.filter(i => count(i.id) > 0).length, need = items.reduce((s, i) => s + (i.ov ? 2 : 1), 0);
   const given = items.reduce((s, i) => s + Math.min(count(i.id), i.ov ? 2 : 1), 0);
-  $("meterText").textContent = `${labelled.toLocaleString()} of ${items.length.toLocaleString()} records labelled · ${Math.round(given / need * 100)}% of the plan done · you: ${me && all[me] ? Object.keys(all[me]).length : 0}`;
+  const mineN = me && all[me] ? pool().filter(id => all[me][id]).length : 0;
+  const you = role ? `you: ${mineN} of ${pool().length}` : "choose your role";
+  $("meterText").textContent = `${labelled.toLocaleString()} of ${items.length.toLocaleString()} records labelled · ${Math.round(given / need * 100)}% of the plan done · ${you}`;
   $("meterBar").style.width = (given / need * 100) + "%";
   const uids = Object.keys(all).filter(u => Object.keys(all[u]).length).sort((a, b) => Object.keys(all[b]).length - Object.keys(all[a]).length);
   if (user && uids.length){ try { const ps = await user.profiles(uids); for (const u of uids) names[u] = (ps[u] && ps[u].name) || ""; } catch (e) {} }
   $("team").innerHTML = uids.length ? uids.map((u, i) => { const L = Object.values(all[u]), m = median(L.map(x => x.ms || 0));
-    return `<tr><td>${esc(names[u] || "Labeller " + (i + 1))}${u === me ? " (you)" : ""}</td><td class="n">${L.length}</td><td class="n">${m != null ? Math.round(m / 1000) + " s" : ""}</td></tr>`; }).join("") : '<tr><td colspan="3" class="note">No labels yet.</td></tr>';
+    const rl = roles[u] === "first" ? " · first" : roles[u] === "second" ? " · second" : "";
+    return `<tr><td>${esc(names[u] || "Labeller " + (i + 1))}${u === me ? " (you)" : ""}<span class="note">${rl}</span></td><td class="n">${L.length}</td><td class="n">${m != null ? Math.round(m / 1000) + " s" : ""}</td></tr>`; }).join("") : '<tr><td colspan="3" class="note">No labels yet.</td></tr>';
   // agreement on records labelled by two or more people
   let pairs = 0, agreeM = 0, agreeC = 0;
   for (const it of items){ const L = uids.map(u => all[u][it.id]).filter(Boolean); if (L.length < 2) continue; pairs++; if (L[0].mode === L[1].mode) agreeM++; if (L[0].cause === L[1].cause) agreeC++; }
@@ -346,6 +369,7 @@ async function boot(){
   catch (e) { $("meterText").textContent = "Could not load the records."; return; }
   items.forEach(i => byId[i.id] = i);
   buildForm(); order = makeOrder("anon"); advance(); refresh();
+  $("role").addEventListener("change", e => setRole(e.target.value));
   if (!window.claude || !window.claude.use){ msg("Open this page on claude.ai to save labels."); return; }
   const [d, u] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
   db = d; user = u;
@@ -358,7 +382,11 @@ async function boot(){
   order = makeOrder(me);
   timer = setTimeout(() => { if (!firstData) msg("Shared labels can't be reached yet; your work may not save."); }, 10000);
   watch(me);
-  db.collection("labels").onSnapshot(s => { s.docs.forEach(d => watch(d.id)); loaded(); }, () => { clearTimeout(timer); });
+  db.collection("labels").onSnapshot(s => {
+    s.docs.forEach(d => { watch(d.id); const r = (d.data() || {}).role; if (r === "first" || r === "second") roles[d.id] = r; });
+    if (!role && roles[me]){ role = roles[me]; $("role").value = role; advance(); }
+    loaded();
+  }, () => { clearTimeout(timer); });
 }
 boot();
 }

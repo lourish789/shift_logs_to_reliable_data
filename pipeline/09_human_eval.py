@@ -2,8 +2,9 @@
 
 Input: the CSV from the app's "Copy all labels as CSV" button (owner only), saved as
 labeling/labels_human.csv. Columns: item, labeller, mode, cause, actions, component, unclear, note, ms, at.
-The app holds the 445 test records (one test set for every task since taxonomy v1, 14 Dec);
-each is labelled by both annotators.
+The app holds the 417 test records left after near-repeats are removed (one test set for every task since
+taxonomy v1, 14 Dec). Since 15 Dec the first annotator labels all of them and the second labels a random 150
+(labeling/test_app/agreement_subset.py, flagged "ov" in items.json); human-human agreement is reported on those 150.
 
 Steps
   1. Agreement between the two humans on double-labelled records (Cohen's kappa, % agreement).
@@ -53,11 +54,16 @@ print(f"  test records labelled: {H.item.nunique()} of {len(union)}; "
 first = H.groupby("item").nth(0).set_index("item")
 second = H.groupby("item").nth(1).set_index("item")
 both = first.index.intersection(second.index)
+# agreement on the planned subset only; any other double-labelled record (e.g. pilot labels) still goes to adjudication
+OV = pd.read_json("labeling/test_app/items.json").set_index("id")
+ov_ids = set(OV.index[OV["ov"].astype(bool)]) if "ov" in OV else set()
+both_k = both.intersection(ov_ids) if ov_ids else both
+print(f"  double-labelled: {len(both)} records, {len(both_k)} of them in the agreement subset ({len(ov_ids)} planned)")
 rows = []
 for f in FIELDS:
-    if len(both):
-        x, y = first.loc[both, f], second.loc[both, f]
-        rows.append(dict(comparison="human vs human", label=f, n=len(both),
+    if len(both_k):
+        x, y = first.loc[both_k, f], second.loc[both_k, f]
+        rows.append(dict(comparison="human vs human", label=f, n=len(both_k),
                          kappa=cohen_kappa_score(x, y), agree=np.mean(x.values == y.values)))
 
 # ---- 2. adjudication ----
