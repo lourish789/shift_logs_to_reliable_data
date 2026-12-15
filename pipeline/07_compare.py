@@ -59,12 +59,14 @@ def input_of(task, variant):
 
 files = a.pred or sorted(glob.glob("results/afroxlmr_predictions.csv") + glob.glob("results/finetune_predictions_*.csv"))
 print("predictions from:", files)
-V1_TASKS = {"cause", "cause_known", "component"}   # relabelled in taxonomy v1: take these only from *taxv1* runs
+# predictions that no longer match the bundle: cause/component were relabelled in taxonomy v1 (14 Dec), and the
+# downtime set was rebuilt after the 15 Dec data repair (new item ids, more training events)
+STALE = {"afroxlmr_predictions.csv": {"cause", "cause_known", "component", "downtime"},
+         "finetune_predictions_extended.csv": {"cause", "cause_known", "component", "downtime"}}
 def load(f):
     p = pd.read_csv(f).set_index("item")
-    if "taxv1" not in os.path.basename(f) and any("taxv1" in os.path.basename(g) for g in files):
-        p = p[[c for c in p.columns if c.split("|")[1] not in V1_TASKS]]
-    return p
+    stale = STALE.get(os.path.basename(f), set())
+    return p[[c for c in p.columns if c.split("|")[1] not in stale]]
 P = pd.concat([load(f) for f in files], axis=1)
 P = P.loc[P.index.notna() & ~P.index.duplicated(), ~P.columns.duplicated(keep="last")]
 tasks = [t for t in ["mode", "cause", "cause_known", "component", "downtime"] if any(c.split("|")[1] == t for c in P.columns)]

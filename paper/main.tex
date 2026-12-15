@@ -35,8 +35,8 @@
 \begin{abstract}
 Factories in Africa record breakdowns in free text, and that text rarely becomes reliability data.
 We introduce a benchmark built from 16 months of shift logs at a Nigerian food-packaging plant:
-13,475 breakdown events and 28,093 hours of downtime from 127 machines, written by technicians in
-Nigerian English with 843 spellings of the fault label alone. We define an ISO 14224-aligned taxonomy
+13,473 breakdown events and 28,089 hours of downtime from 127 machines, written by technicians in
+Nigerian English with 951 spellings of the fault label alone. We define an ISO 14224-aligned taxonomy
 (25 failure modes, 12 causes, 9 repair actions, 27 components) and label 1,482 records, using a large language
 model as a pre-annotator and two human annotators for the test set
 (Cohen's $\kappa$ = \pending{x.xx}; LLM--human agreement \pending{x.xx}).
@@ -47,7 +47,7 @@ XLM-R by 0.10 macro-F1, a gap that brief pre-training on the plant's keyword-rul
 The fault field alone, which is all a technician has when a machine stops, predicts the component and cause
 far less well (macro-F1 0.38 and 0.41, against 0.85 and 0.79 from the full record), and repair time only weakly.
 In a next-7-day failure forecast per machine, normalised failure modes beat raw fault strings by
-0.20--0.29 AUROC, because raw spellings drift over time, but they add little over simple event counts.
+0.11--0.21 AUROC, because raw spellings drift over time, but they add little over simple event counts.
 We release the taxonomy, guidelines, models and code\pending{, and the anonymised data with the owner's permission}.
 \end{abstract}
 
@@ -62,7 +62,7 @@ written in free text.
 
 The text is hard to use. One failure mode appears under dozens of spellings (``VERTICAL LEAKAGE'',
 ``vertical leakages'', ``VERICAL LEAKAGE''); causes are short phrases such as ``worl loose taper lock'';
-about one record in ten has no fault label at all. Before any reliability analysis, an engineer cleans the
+about one record in eight names no cause at all. Before any reliability analysis, an engineer cleans the
 text by hand. A recent reliability-centred maintenance study at the plant we study did exactly that for four
 machines and 212 events, concluded that the data were too limited for statistical modelling, and fell back
 on qualitative scoring \cite{anon2026rcm}. The full archive is about 60 times larger.
@@ -76,7 +76,7 @@ current methods transfer, and whether the effort of normalising such logs pays o
 
 We study that question on a full plant archive. Our contributions:
 \begin{enumerate}
-  \item \textbf{Data.} A cleaned, anonymised corpus of 13,475 breakdown events (28,093 downtime hours,
+  \item \textbf{Data.} A cleaned, anonymised corpus of 13,473 breakdown events (28,089 downtime hours,
         127 machines, February 2025 to May 2026), and a reproducible pipeline that recovers it from
         inconsistent monthly workbooks (Section~\ref{sec:data}).
   \item \textbf{Annotation.} An ISO 14224-aligned taxonomy and 1,482 labelled records. A large language model
@@ -126,20 +126,24 @@ sometimes spare parts and preventive measures.
 \paragraph{Consolidation and cleaning.}
 Every monthly workbook re-copies sheets from earlier months, and sheet names do not match their contents (May 2025
 data sit in a sheet named ``MARCH. RAW DATA''). We detect log sheets by their header row and keep, for each calendar
-day, only the sheet with the most rows for that day, which yields 21,529 rows; 21,025 survive cleaning, and
-472 exact duplicate events are dropped. One workbook lost every letter ``M'' in its headers and some cells
-(``ACHINE NO''); machine IDs were restored by pattern. Values shifted into the wrong column were set to missing,
-and 32 rows with impossible dates were dropped. 813 events (6\%) lack a machine ID and about 1,240 lack a fault
+day, only the sheet with the most rows for that day, which yields 21,529 rows; 21,027 survive cleaning, and
+470 exact duplicate events are dropped. One workbook lost every letter ``M'' in its headers and some cells
+(``ACHINE NO''); machine IDs were restored by pattern. Two workbooks hide the fault description. In March 2025 it sits under a column headed ``JOB ID'', and in late April
+2025 about 900 rows were pasted in a newer column order under the older header, so the fault lands under
+``FAULT AND SOLUTION'' and the efficiency under ``ROOT CAUSE''. We read both back into the right fields; our first
+export missed them, which affects the labelled sample (Section~\ref{sec:annotation}). Other values shifted into the
+wrong column were set to missing,
+and 32 rows with impossible dates were dropped. 813 events (6\%) lack a machine ID and 364 (3\%) lack a fault
 label, recording only a cause and a fix.
 
 \paragraph{Anonymisation.}
 Technician names become stable codes, product lines become codes, and brand names in the text become [BRAND].
 The plant is not named. No per-technician result is reported.
 
-Table~\ref{tab:data} summarises the corpus. The 12,382 events with text collapse to 8,349 distinct
+Table~\ref{tab:data} summarises the corpus. The 13,099 events with text collapse to 8,689 distinct
 (fault, cause, fix) triples: the same few phrasings recur, but the long tail is long. Records are terse and
-often incomplete: the median record has 11 words across all three fields, 29\% have 8 or fewer, and the fault,
-cause and fix fields are each empty in about one record in eight. Cause fields often name a part
+often incomplete: the median record has 12 words across all three fields, 27\% have 8 or fewer, and the cause and
+fix fields are each empty in about one record in eight. Cause fields often name a part
 (``900l belt'', ``crusher'') or defer to another document (``see electrical report''), and 6\% of events lack a
 machine ID. We keep such records: they are what a plant's text-mining system will see.
 
@@ -147,15 +151,15 @@ machine ID. We keep such records: they are what a plant's text-mining system wil
 \centering\small
 \begin{tabular}{lr}
 \toprule
-Breakdown events & 13,475 \\
-Downtime & 28,093 h \\
+Breakdown events & 13,473 \\
+Downtime & 28,089 h \\
 Production days (2 Feb 2025 -- 29 May 2026) & 409 \\
 Machines (with $\geq$50 events) & 127 (45) \\
 Product lines & 6 \\
-Events with free text & 12,382 \\
-Distinct fault-label spellings & 843 \\
-Distinct root-cause / solution strings & 4,621 / 5,921 \\
-Distinct (fault, cause, fix) triples & 8,349 \\
+Events with free text & 13,099 \\
+Distinct fault-label spellings & 951 \\
+Distinct root-cause / solution strings & 4,792 / 6,090 \\
+Distinct (fault, cause, fix) triples & 8,689 \\
 Median downtime per event & 85 min \\
 \bottomrule
 \end{tabular}
@@ -191,8 +195,10 @@ Component & 27, e.g.\ sealing jaw, belt, knife, heater, vibrator, scraper, vacuu
 \end{table}
 
 \paragraph{Sample.}
-We draw 1,482 of the 8,349 distinct triples, stratified by a keyword-rule label: at least 30 per class where
-available, the rest in proportion to event frequency. 110 sampled records have no fault label. Dates, technician
+We drew 1,482 of the 8,349 distinct triples in our first export, stratified by a keyword-rule label: at least 30 per class where
+available, the rest in proportion to event frequency. 110 sampled records have no fault label; 109 of them come from
+March 2025, whose fault column the first export missed. We keep them as drawn: they test whether a model can read
+the failure from the cause and fix alone. Dates, technician
 codes and the rule label are hidden from annotators.
 
 \paragraph{LLM pre-annotation.}
@@ -257,9 +263,9 @@ fault field and, for cause, a cause that gives a reason (not \emph{not stated}, 
 \emph{faulty part}): 386 and 390 test records.
 
 \paragraph{Repair time.}
-From the fault field alone, we predict repair time in three bands (under 1\,h, 1--3\,h, over 3\,h) for all 11,532
+From the fault field alone, we predict repair time in three bands (under 1\,h, 1--3\,h, over 3\,h) for all 13,092
 events with a fault field. This task needs no annotation, and we split it by date: train before 1 February 2026
-(8,754 events), test after (2,778), so it also measures drift over time.
+(10,314 events), test after (2,778), so it also measures drift over time.
 
 \paragraph{Models.}
 \begin{itemize}
@@ -314,7 +320,7 @@ XLM-R-base & \pmsd{0.683}{.038} & 0.846 & 0.594 & \pmsd{0.557}{.052} \\
 \bottomrule
 \end{tabular}
 \caption{Normalisation on the 445 test records (444 for cause). ``No fault'': accuracy on the 32 test records
-without a fault label. Fine-tuned rows: mean (and s.d.) over three seeds. Silver variants were not run for cause.}
+without a fault label (March 2025, kept as drawn; Section~\ref{sec:annotation}). Fine-tuned rows: mean (and s.d.) over three seeds. Silver variants were not run for cause.}
 \label{tab:norm}
 \end{table}
 
@@ -363,8 +369,8 @@ Cause, fault field only & 0.409 & \pmsd{0.137}{.122} \\
 Component, full record & 0.848 & \pmsd{0.665}{.014} \\
 Component, fault field only & 0.383 & \pmsd{0.346}{.020} \\
 \midrule
-Repair time, fault field only & 0.326 & \pmsd{0.219}{.020} \\
-\quad majority class / machine prior & \multicolumn{2}{c}{0.207 / 0.221} \\
+Repair time, fault field only & 0.322 & \pending{} \\
+\quad majority class / machine prior & \multicolumn{2}{c}{0.207 / 0.215} \\
 \bottomrule
 \end{tabular}
 \caption{Macro-F1 for triage (386 and 390 test records) and repair time (2,778 events from February to May 2026,
@@ -382,9 +388,9 @@ matches TF-IDF on cause (0.811 against 0.790, CI $-0.042$ to $0.079$) but falls 
 against 0.848, CI $-0.222$ to $-0.087$), although its accuracy is close (0.839 against 0.872). Nine of the 27
 components have seven or fewer test records, and the encoder, trained on under 900 records without class weights,
 misses most of them; TF-IDF's balanced class weights probably keep them alive.
-Repair time is harder still: TF-IDF on the fault text beats a per-machine prior (0.326 against 0.221 macro-F1),
-while the fine-tuned encoder, trained without class weights, predicts the majority band for two of three seeds
-(0.219). Most of the variation in repair time is not in the symptom description.
+Repair time is harder still: TF-IDF on the fault text beats a per-machine prior (0.322 against 0.215 macro-F1).
+\pending{Fine-tuned repair time on the repaired data. Before the repair, the encoder, trained without class weights,
+predicted the majority band for two of three seeds (0.219).} Most of the variation in repair time is not in the symptom description.
 
 \subsection{Failure Forecasting}\label{sec:forecast}
 
@@ -404,11 +410,11 @@ January--May 2026 (5,490), with 95\% intervals from a bootstrap over machines (5
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}
 Target & None & Raw & Norm. & None & Raw & Norm. \\
 \midrule
-Any breakdown & 0.867 & 0.610 & 0.851 & 0.867 & 0.610 & 0.858 \\
-Sealing & 0.786 & 0.782 & 0.801 & 0.834 & 0.813 & 0.831 \\
-Cutting & 0.734 & 0.727 & 0.733 & 0.730 & 0.728 & 0.704 \\
-Dosing and feed & 0.719 & 0.579 & 0.730 & 0.725 & 0.669 & 0.715 \\
-Sealing jaws & 0.751 & 0.718 & 0.778 & 0.759 & 0.601 & 0.769 \\
+Any breakdown & 0.867 & 0.702 & 0.857 & 0.867 & 0.702 & 0.860 \\
+Sealing & 0.801 & 0.775 & 0.802 & 0.837 & 0.798 & 0.832 \\
+Cutting & 0.731 & 0.733 & 0.727 & 0.719 & 0.702 & 0.712 \\
+Dosing and feed & 0.721 & 0.573 & 0.743 & 0.719 & 0.572 & 0.726 \\
+Sealing jaws & 0.750 & 0.578 & 0.784 & 0.762 & 0.669 & 0.769 \\
 \bottomrule
 \end{tabular}
 \caption{Next-7-day forecast, AUROC on January--May 2026, logistic regression. Text features: none (event counts
@@ -418,14 +424,13 @@ the same normaliser as the features, so each block has its own targets; the any-
 \end{table}
 
 We run the study twice: with modes from the keyword rules, and with modes from the TF-IDF normaliser trained on the
-labelled records and applied to all events (it agrees with the rules on 76\% of events). Table~\ref{tab:forecast}
+labelled records and applied to all events (it agrees with the rules on 82\% of events). Table~\ref{tab:forecast}
 gives a sober answer.
 
 \emph{Normalised modes clearly beat raw strings.} With 95\% intervals over machines, the gain for any breakdown is
-0.20 to 0.28 AUROC (rules) and 0.20 to 0.29 (TF-IDF); for jaw faults 0.03 to 0.09 and 0.12 to 0.21; for dosing
-0.11 to 0.21 and 0.01 to 0.08. Raw strings fail because recording habits drift: a missing fault label, 18.7\% of
-2025 events, is 0.1\% of 2026 events, and ``HORIZONTAL CUTTING'' (5.3\% of 2025 events) gives way to
-``HORIZONTAL CUTTING FAULT''. A feature learned on 2025 spellings goes quiet in 2026; a normalised mode does not
+0.11 to 0.20 AUROC (rules) and 0.11 to 0.21 (TF-IDF); for jaw faults 0.16 to 0.26 and 0.06 to 0.14; for dosing
+0.12 to 0.23 and 0.10 to 0.21. Raw strings fail because recording habits drift: ``HORIZONTAL CUTTING'' (6.0\% of
+2025 events) gives way to ``HORIZONTAL CUTTING FAULT''. A feature learned on 2025 spellings goes quiet in 2026; a normalised mode does not
 (Figure~\ref{fig:drift}).
 
 \begin{figure}[t]
@@ -433,14 +438,13 @@ gives a sober answer.
 \includegraphics[width=\columnwidth]{figures/drift.pdf}
 \caption{One failure mode counted three ways. Each raw spelling switches on and off from month to month (in November
 2025 neither appears), while the normalised mode keeps counting horizontal-cut faults; by 2026 technicians write one
-spelling and the two lines meet. In March and April 2025 the logs have no fault field and the normaliser reads the
-cause and fix.}
+spelling and the two lines meet.}
 \label{fig:drift}
 \end{figure}
 
-\emph{Normalised modes add little over event counts.} With rule modes, the only reliable gain over no text is for jaw
-faults (+0.005 to +0.051); with TF-IDF modes, no target gains reliably (jaw faults $-0.008$ to $+0.030$), and for
-any breakdown counts alone do slightly better. Most of the short-term predictability lies in how often a machine
+\emph{Normalised modes add little over event counts.} With rule modes, the only reliable gains over no text are for
+dosing ($+0.003$ to $+0.038$) and jaw faults ($+0.013$ to $+0.061$); with TF-IDF modes, no target gains reliably
+(jaw faults $-0.015$ to $+0.025$), and for any breakdown counts alone do slightly better. Most of the short-term predictability lies in how often a machine
 has recently failed, not in what failed. Normalisation is therefore necessary for text to help at all, but on this
 panel it is not sufficient for large forecasting gains.
 

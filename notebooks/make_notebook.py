@@ -27,7 +27,7 @@ The splits and text match the local benchmark, so `pipeline/07_compare.py` puts 
    (anonymised text only: no dates, machine numbers or names).
 3. *Runtime → Run all*, and pick `colab_bundle.csv` when the upload button appears.
 
-The default plan in cell 3 takes about 15 minutes; keep the tab open so the session doesn't idle out.
+The default plan in cell 3 takes about 40 minutes; keep the tab open so the session doesn't idle out.
 Results are saved after every run. At the end two files download: `finetune_results_<RUN_NAME>.csv`
 and `finetune_predictions_<RUN_NAME>.csv`. Put them in `polo/results/`."""
 
@@ -72,6 +72,8 @@ PLAN = [
     ("Davlan/afro-xlmr-small",      5e-5, True,  "cause",       ["ft+cw"]),
     ("Davlan/afro-xlmr-small",      5e-5, True,  "cause_known", ["ft+cw", "fault_only+cw"]),
     ("Davlan/afro-xlmr-small",      5e-5, True,  "component",   ["ft+cw", "fault_only+cw"]),
+    # repair time: the 15 Dec data repair added 1,560 March/April 2025 events to training, so rerun it
+    ("Davlan/afro-xlmr-small",      5e-5, True,  "downtime",    ["fault_only", "fault_only+cw"]),
 ]
 CLIP = {}                                   # max gradient norm per model id; models not listed train unclipped"""
 

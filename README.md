@@ -2,10 +2,16 @@
 
 Pipeline (run from this folder):
 
+Data repair, 15 Dec 2026: the first export lost the fault column of March 2025 (headed JOB ID in the plant's
+sheets) and misread about 900 late-April 2025 rows pasted in a newer column order. `01_consolidate.py` now repairs
+both; the old files are in `data/v1_backup/`. The 1,482-record labelled sample was drawn from the first export and
+is kept as drawn (109 March 2025 records without their fault field); `labeling/label_items_PRIVATE.csv` row ids
+now point into the repaired `events_clean.csv`. Do not rerun 03_label_sample.py: it would draw a different sample.
+
 ```
-python pipeline/01_consolidate.py "<unzipped LOSS TRESS REPORT folder>" data/events_consolidated.csv
+python pipeline/01_consolidate.py "2025-2026 LOSS TRESS REPORT.zip" data/events_consolidated.csv   # folder or zip
 python pipeline/02_clean.py data/events_consolidated.csv data            # clean, anonymise, silver labels
-python pipeline/03_label_sample.py data/events_clean.csv labeling         # 1,482-record annotation sample
+python pipeline/03_label_sample.py data/events_clean.csv labeling         # annotation sample (drawn once; see note)
 python pipeline/04_forecast.py data/events_clean.csv results [mode_col]   # RQ3 forecasting
 python labeling/taxonomy_v1/relabel_v1.py                                 # taxonomy v1 labels (Dec 14)
 python pipeline/05_benchmark.py --labels labeling/labels_claude_v1.csv     # CPU normalisation baselines
