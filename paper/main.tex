@@ -219,8 +219,8 @@ did not change. In the tool, an empty fix field pre-selects \emph{none stated} a
 \emph{not stated}; this is a fixed rule, not a model suggestion, so labellers never see a model's label.
 
 \paragraph{Human labels.}
-Two annotators, \pending{a mechanical engineer who collected the logs and a second engineer}, each label all 445
-test records in a web tool that shows only the record text, never the LLM or rule labels; disagreements are
+Two annotators, \pending{a mechanical engineer who collected the logs and a second engineer}, each label the test
+records in a web tool that shows only the record text, never the LLM or rule labels; disagreements are
 adjudicated by the domain expert. One test set serves every task (Section~\ref{sec:tasks}). The sample holds distinct
 texts, but some differ only by spelling or spacing: 26 test records repeat a training record (at least 95\% character
 similarity overall and 90\% on the fault field) and are left out of scoring, since a near-copy of a training record
@@ -278,7 +278,7 @@ events with a fault field. This task needs no annotation, and we split it by dat
   \item \textbf{Fine-tuned encoders}: AfroXLMR-small and -base \cite{alabi2022afroxlmr}, XLM-R-base
         \cite{conneau2020xlmr} as a control for African adaptation.
         Two variants add a first stage: \emph{silver}, two epochs on keyword-rule labels of 7,964 distinct event
-        texts (test texts excluded), and \emph{DAPT}, three epochs of masked-language-model training on the
+        texts from our first export (test texts excluded), and \emph{DAPT}, three epochs of masked-language-model training on the
         unlabelled log texts \cite{gururangan2020dontstop}.
 \end{itemize}
 Fine-tuning uses AdamW, 6 epochs, batch 16, maximum 96 tokens and linear warm-up, on one T4 GPU, with three seeds;
@@ -324,11 +324,11 @@ without a fault label (March 2025, kept as drawn; Section~\ref{sec:annotation}).
 \label{tab:norm}
 \end{table}
 
-Table~\ref{tab:norm} shows four findings.
+Table~\ref{tab:norm} shows five findings.
 
 \emph{Learned models beat the rules, most of all where the rules have nothing to read.} TF-IDF improves on the keyword
-rules by 0.07 macro-F1. On records without a fault label, TF-IDF, the frozen encoders and the fine-tuned models
-gain 0.03--0.22 accuracy over the rules, because the cause and fix still describe the failure.
+rules by 0.07 macro-F1. On records without a fault label, TF-IDF, the frozen encoders and every fine-tuned model but plain
+XLM-R-base gain 0.03--0.22 accuracy over the rules, because the cause and fix still describe the failure.
 
 \emph{Fine-tuning helps, but less than its cost suggests.} The best model, AfroXLMR-small with silver pre-training,
 beats TF-IDF by 0.033 macro-F1 (95\% CI $-0.008$ to $0.086$) and BGE-small by 0.024 ($-0.022$ to $0.074$).
@@ -342,7 +342,7 @@ TF-IDF reaches $0.855 \pm 0.035$ macro-F1 for failure mode in 5-fold cross-valid
 repair actions.
 
 \emph{Silver pre-training stabilises training.} It lifts AfroXLMR-base from 0.779 to 0.845 (paired difference
-0.066, CI 0.034 to 0.097) and cuts the seed s.d.\ of AfroXLMR-small from 0.018 to 0.003. The keyword rules and the LLM
+0.066, CI 0.031 to 0.103) and cuts the seed s.d.\ of AfroXLMR-small from 0.018 to 0.003. The keyword rules and the LLM
 labeller may share conventions, which could inflate this gain; the human test labels control for that.
 
 \emph{African adaptation helps, until silver labels close the gap.} Fine-tuned directly, AfroXLMR-base beats
@@ -523,7 +523,9 @@ plants; if not, the gap shows where the LLM's labels go wrong.}
 \section{Limitations and Ethics}
 
 The data come from one plant, so the taxonomy fits VFFS packaging lines and may need new classes elsewhere.
-Training labels come from an LLM; only test labels are human. Forecasting targets are defined by the same
+Training labels come from an LLM; only test labels are human. The 109 labelled records whose fault field our first
+export lost stay in the benchmark without it, so the no-fault slice measures reading the cause and fix, not how
+often technicians omit the fault. Forecasting targets are defined by the same
 normaliser that produces the features, which favours normalised features for mode-specific targets; the
 any-breakdown target does not depend on the normaliser. The forecasting normaliser was trained on labelled records
 from both years; trained on 2025 records alone it keeps its accuracy on common modes (Section~\ref{sec:robust}). Rows for shifts with no breakdown exist only until
