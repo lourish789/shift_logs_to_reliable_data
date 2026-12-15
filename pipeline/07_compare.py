@@ -58,7 +58,13 @@ def input_of(task, variant):
 
 files = a.pred or sorted(glob.glob("results/afroxlmr_predictions.csv") + glob.glob("results/finetune_predictions_*.csv"))
 print("predictions from:", files)
-P = pd.concat([pd.read_csv(f).set_index("item") for f in files], axis=1)
+V1_TASKS = {"cause", "cause_known", "component"}   # relabelled in taxonomy v1: take these only from *taxv1* runs
+def load(f):
+    p = pd.read_csv(f).set_index("item")
+    if "taxv1" not in os.path.basename(f) and any("taxv1" in os.path.basename(g) for g in files):
+        p = p[[c for c in p.columns if c.split("|")[1] not in V1_TASKS]]
+    return p
+P = pd.concat([load(f) for f in files], axis=1)
 P = P.loc[P.index.notna() & ~P.index.duplicated(), ~P.columns.duplicated(keep="last")]
 tasks = [t for t in ["mode", "cause", "cause_known", "component", "downtime"] if any(c.split("|")[1] == t for c in P.columns)]
 
