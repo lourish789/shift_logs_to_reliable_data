@@ -30,3 +30,5 @@ paper/*.fls
 paper/main.pdf
 .vscode/
 labeling/test_app/repeats.csv
+labeling/offline/*.csv
+labeling/offline/*.xlsx

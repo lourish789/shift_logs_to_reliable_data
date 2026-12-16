@@ -21,6 +21,8 @@ python pipeline/07_compare.py                                             # fine
 python pipeline/08_predict_modes.py                                       # label all events with TF-IDF
 python pipeline/04_forecast.py data/events_pred.csv results pred_mode     # forecasting with model modes
 #   humans label the test set in the app; the owner copies all labels to labeling/labels_human.csv
+#   or offline: python labeling/offline/make_offline.py --done labeling/labels_human.csv --labeller <first annotator id>
+#   then, per filled sheet: python labeling/offline/import_offline.py <sheet> --labeller <id> --append labeling/labels_human.csv
 python pipeline/09_human_eval.py                                          # kappa, adjudication sheet, human test bundle
 python pipeline/10_analysis.py                                            # drift, label budget, error slices
 python paper/figures/make_figures.py                                      # paper figures (vector PDF)
@@ -37,7 +39,8 @@ Abstract for the submission form: `paper/abstract.txt`.
 | data/technician_map_PRIVATE.csv | names to codes | never |
 | data/taxonomy_v0.csv | keyword rules behind the silver labels | yes |
 | labeling/label_items.json | anonymised records, first labelling app version (1,482) | team only |
-| labeling/test_app/ | blind test-set app: the 445 test records, all double-labelled, brands scrubbed | team only |
+| labeling/test_app/ | blind test-set app: 417 test records (near-repeats removed); first annotator labels all, second a random 150 | team only |
+| labeling/offline/*.csv, *.xlsx | offline labelling sheets from the same queue (record text, empty label columns) | team only |
 | labeling/labels_claude_v1.csv | LLM labels, taxonomy v1 (12 causes, 27 components); v0 in labels_claude.csv | no |
 | labeling/taxonomy_v1/ | the v1 relabelling script and its component moves | yes |
 | labeling/labels_human.csv, adjudicate.csv | human test labels, disputes to adjudicate | no |
