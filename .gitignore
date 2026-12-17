@@ -32,3 +32,5 @@ paper/main.pdf
 labeling/test_app/repeats.csv
 labeling/offline/*.csv
 labeling/offline/*.xlsx
+/*.xlsx
+/*.csv

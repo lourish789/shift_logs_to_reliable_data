@@ -2,6 +2,9 @@
 
 Input: the CSV from the app's "Copy all labels as CSV" button (owner only), saved as
 labeling/labels_human.csv. Columns: item, labeller, mode, cause, actions, component, unclear, note, ms, at.
+As built on 16 Dec 2026: annotator1 = 56 app labels (53 on the current queue) + 364 from the offline sheet,
+annotator2 = 150 from the offline sheet. The 13 Dec-11 pilot labels of a third account (7 on test records, made
+before taxonomy v1) are left out.
 The app holds the 417 test records left after near-repeats are removed (one test set for every task since
 taxonomy v1, 14 Dec). Since 15 Dec the first annotator labels all of them and the second labels a random 150
 (labeling/test_app/agreement_subset.py, flagged "ov" in items.json); human-human agreement is reported on those 150.
@@ -51,6 +54,11 @@ print(f"  test records labelled: {H.item.nunique()} of {len(union)}; "
       f"mode-test records with two labels: {(H[H.item.isin(test_of['mode'])].groupby('item').size() >= 2).sum()} of {len(test_of['mode'])}")
 
 # ---- 1. human vs human ----
+# a = the labeller with the most labels (the first annotator labels every record), b = the other; ordering by
+# time instead would swap the two people between records (offline sheets are stamped at import time)
+rank = H.labeller.value_counts()
+H["_r"] = H.labeller.map({u: i for i, u in enumerate(rank.index)})
+H = H.sort_values(["item", "_r"])
 first = H.groupby("item").nth(0).set_index("item")
 second = H.groupby("item").nth(1).set_index("item")
 both = first.index.intersection(second.index)
